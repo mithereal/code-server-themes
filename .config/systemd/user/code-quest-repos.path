@@ -1,0 +1,6 @@
+[Unit]
+Description=Scan Git repositories for Code-Quest
+
+[Service]
+Type=oneshot
+ExecStart=%h/.config/code-server/custom-login/scan-repos.sh /srv/shared-projects

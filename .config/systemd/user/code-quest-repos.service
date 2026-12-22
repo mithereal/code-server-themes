@@ -1,0 +1,6 @@
+[Unit]
+Description=Rotate Code-Quest login quote.json
+
+[Service]
+Type=oneshot
+ExecStart=%h/.config/code-server/custom-login/update-quote.sh

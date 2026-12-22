@@ -1,0 +1,11 @@
+[Unit]
+Description=Rotate Code-Quest login quote every hour
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1h
+AccuracySec=1min
+Unit=code-quest-quote.service
+
+[Install]
+WantedBy=timers.target

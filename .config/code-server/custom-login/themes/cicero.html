@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no"
+    />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="style-src 'self' 'unsafe-inline'; font-src 'self'; manifest-src 'self'; img-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; connect-src 'self' https://open-meteo.com https://ipapi.co;"
+    />
+    <title>{{I18N_LOGIN_TITLE}}</title>
+    <link rel="icon" href="{{CS_STATIC_BASE}}/src/browser/media/favicon-dark-support.svg" />
+    <link rel="alternate icon" href="{{CS_STATIC_BASE}}/src/browser/media/favicon.ico" />
+    <link rel="manifest" href="{{BASE}}/manifest.json" crossorigin="use-credentials" />
+    <link rel="apple-touch-icon" sizes="192x192" href="{{CS_STATIC_BASE}}/src/browser/media/pwa-icon-192.png" />
+    <link rel="apple-touch-icon" sizes="512x512" href="{{CS_STATIC_BASE}}/src/browser/media/pwa-icon-512.png" />
+
+    <!-- Local Phaser 3 Engine -->
+    <script src="{{CS_STATIC_BASE}}/src/browser/media/phaser.min.js"></script>
+
+    <style>
+      :root {
+        --bg-stone: #161311;
+        --marble-surface: #e6decb;
+        --marble-border: #b3a386;
+        --carved-shadow: #bfb299;
+        --ink-dark: #241d17;
+        --ink-muted: #524539;
+        --roman-gold: #946822;
+        --roman-gold-bright: #e3be6f;
+        --roman-crimson: #7a1c1c;
+        --roman-crimson-hover: #5e1313;
+      }
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0; padding: 0; height: 100%; width: 100%; overflow: hidden;
+        background-color: #14100e; color: var(--ink-dark);
+        font-family: 'Palatino Linotype', 'Book Antiqua', Palatino, 'Times New Roman', Georgia, serif;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .sky-layer { position: fixed; inset: 0; z-index: 0; pointer-events: none; transition: opacity 2.4s ease-in-out; }
+      #sky-base { background: linear-gradient(180deg, #121014 0%, #241b17 48%, #36251b 78%, #17120f 100%); opacity: 1; }
+      #sky-overlay { opacity: 0; }
+      #phaser-bg { position: fixed; inset: 0; z-index: 2; pointer-events: auto; }
+      #phaser-fx { position: fixed; inset: 0; z-index: 50; pointer-events: none; }
+      .sanctuary-stage {
+        position: relative; z-index: 10; width: 100%; max-width: 600px; padding: 20px 16px;
+        opacity: 0; transform: translateY(20px); pointer-events: none;
+        transition: opacity 0.85s ease, transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .sanctuary-stage.is-visible { opacity: 1; transform: translateY(0); }
+      .sanctuary-stage.is-entering { opacity: 0; transform: scale(1.045); transition: opacity 1s ease 0.4s, transform 1s ease 0.4s; }
+      @keyframes stone-shake {
+        0%, 100% { transform: translateX(0); }
+        18% { transform: translateX(-9px); }
+        36% { transform: translateX(9px); }
+        54% { transform: translateX(-6px); }
+        72% { transform: translateX(6px); }
+        90% { transform: translateX(-2px); }
+      }
+      .sanctuary-stage.is-error { animation: stone-shake 0.42s ease; }
+      .pediment { width: 100%; height: 54px; display: block; margin-bottom: -2px; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.65)); }
+      .colonnade-row { display: flex; align-items: stretch; justify-content: center; }
+      .column-pillar { width: 44px; flex-shrink: 0; display: flex; flex-direction: column; justify-content: space-between; filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.65)); user-select: none; }
+      .column-capital, .column-base { width: 100%; height: 28px; display: block; }
+      .column-shaft {
+        flex: 1; margin: 0 5px;
+        background: repeating-linear-gradient(90deg, #cbbda3 0px, #e8dfc9 4px, #b8a88c 8px);
+        border-left: 1px solid #9c8c70; border-right: 1px solid #8a7b61;
+        box-shadow: inset 0 0 8px rgba(36, 29, 23, 0.35);
+      }
+      .marble-tablet {
+        flex: 1; pointer-events: auto; background-color: var(--marble-surface);
+        background-image:
+          radial-gradient(ellipse at 18% 22%, rgba(255, 255, 255, 0.55) 0%, transparent 55%),
+          radial-gradient(ellipse at 82% 78%, rgba(168, 152, 124, 0.3) 0%, transparent 60%),
+          repeating-linear-gradient(118deg, rgba(148, 132, 106, 0.06) 0px, rgba(148, 132, 106, 0.06) 2px, transparent 2px, transparent 19px),
+          linear-gradient(155deg, #f4efe4 0%, #e5dcc9 52%, #d8ccb4 100%);
+        border-top: 3px solid var(--marble-border); border-bottom: 3px solid var(--marble-border);
+        box-shadow: inset 0 0 0 6px rgba(243, 238, 227, 0.65), inset 0 0 0 8px var(--carved-shadow), 0 25px 55px rgba(0, 0, 0, 0.8);
+        padding: 24px 32px 34px; position: relative; text-align: center;
+      }
+      .audio-toggle, .weather-toggle {
+        position: absolute; top: 12px; background: transparent;
+        border: 1px solid rgba(148, 104, 34, 0.35); color: var(--roman-gold);
+        width: 28px; height: 28px; border-radius: 50%; display: flex;
+        align-items: center; justify-content: center; cursor: pointer; opacity: 0.7; padding: 0;
+        transition: opacity 0.2s ease, background 0.2s ease, transform 0.3s ease;
+      }
+      .audio-toggle { right: 14px; }
+      .weather-toggle { left: 14px; }
+      .audio-toggle:hover, .weather-toggle:hover, .weather-toggle.is-open { opacity: 1; background: rgba(148, 104, 34, 0.14); }
+      .weather-toggle.is-open { transform: rotate(45deg); }
+      .audio-toggle svg, .weather-toggle svg { width: 15px; height: 15px; fill: currentColor; }
+      .weather-bar {
+        position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%) translateY(16px); z-index: 60;
+        display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px;
+        background: rgba(20, 16, 14, 0.85); border: 1px solid rgba(179, 163, 134, 0.32);
+        padding: 6px 12px; border-radius: 4px; color: #b8a88c; font-size: 11px;
+        opacity: 0; pointer-events: none; transition: opacity 0.25s ease, transform 0.25s ease;
+      }
+      .weather-bar.is-visible { opacity: 1; pointer-events: auto; transform: translateX(-50%) translateY(0); }
+      .weather-bar button {
+        background: rgba(148, 104, 34, 0.22); border: 1px solid rgba(227, 190, 111, 0.35);
+        color: #e3be6f; font-family: inherit; font-size: 10.5px; padding: 2px 8px; cursor: pointer; border-radius: 2px;
+      }
+      .weather-bar button:hover { background: rgba(148, 104, 34, 0.45); }
+      .wax-seal-wrap {
+        margin: -6px auto 10px; width: 96px; height: 96px;
+        filter: drop-shadow(0 4px 6px rgba(36, 29, 23, 0.45));
+        transition: transform 0.6s ease, filter 0.6s ease;
+      }
+      .sanctuary-stage.is-entering .wax-seal-wrap { transform: scale(1.12); filter: drop-shadow(0 0 16px rgba(227, 190, 111, 0.9)); }
+      .inscription-title {
+        font-weight: 700; font-size: 25px; letter-spacing: 0.16em; text-transform: uppercase;
+        color: var(--ink-dark); margin: 0 0 6px;
+        text-shadow: 0 1px 0 rgba(255, 255, 255, 0.9), 0 -1px 0 rgba(0, 0, 0, 0.25);
+      }
+      .divider {
+        display: flex; align-items: center; justify-content: center; gap: 10px;
+        margin: 10px 0 14px; color: var(--roman-gold); font-size: 11px; letter-spacing: 0.22em; font-weight: 700;
+      }
+      .divider::before, .divider::after { content: ''; height: 1px; flex: 1; background: linear-gradient(90deg, transparent, var(--roman-gold), transparent); }
+      .inscription-quote { font-size: 17.5px; font-style: italic; line-height: 1.45; color: var(--ink-muted); margin: 0 0 22px; padding: 0 4px; }
+      .cicero-attribution { display: block; font-style: normal; font-size: 10.5px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--roman-gold); margin-top: 6px; }
+      .login-form { display: flex; flex-direction: column; gap: 14px; }
+      .password-input {
+        width: 100%; padding: 12px 16px; font-family: inherit; font-size: 15px; letter-spacing: 0.1em;
+        color: var(--ink-dark); background-color: rgba(255, 255, 255, 0.58);
+        border: 1px solid var(--marble-border); box-shadow: inset 0 2px 5px rgba(36, 29, 23, 0.18);
+        outline: none; text-align: center; transition: all 0.2s ease;
+      }
+      .password-input::placeholder { color: #7d6f5f; text-transform: uppercase; font-size: 12px; letter-spacing: 0.14em; }
+      .password-input:focus { background-color: rgba(255, 255, 255, 0.88); border-color: var(--roman-gold); box-shadow: inset 0 2px 4px rgba(36, 29, 23, 0.1), 0 0 0 2px rgba(148, 104, 34, 0.28); }
+      .submit-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+        width: 100%; padding: 13px 20px; margin-top: 2px; font-family: inherit; font-weight: 700;
+        font-size: 14px; letter-spacing: 0.18em; text-transform: uppercase; color: #f7f0e2;
+        background: linear-gradient(180deg, var(--roman-crimson) 0%, #571111 100%);
+        border: 1px solid #380909; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 12px rgba(0, 0, 0, 0.4);
+        cursor: pointer; transition: all 0.2s ease;
+      }
+      .submit-btn:hover:not(:disabled) { background: linear-gradient(180deg, #912222 0%, var(--roman-crimson-hover) 100%); transform: translateY(-1px); }
+      .submit-btn:disabled { opacity: 0.75; cursor: wait; }
+      .submit-btn svg { width: 18px; height: 18px; fill: var(--roman-gold-bright); flex-shrink: 0; }
+      .error-msg { color: var(--roman-crimson); font-size: 13px; font-weight: 700; letter-spacing: 0.06em; min-height: 18px; }
+      .error-msg:empty { display: none; }
+      .plinth-top { height: 10px; background: linear-gradient(180deg, #dcd2be 0%, #bfb39b 100%); border: 2px solid var(--marble-border); margin: 0 4px; }
+      .plinth-bottom { height: 14px; background: linear-gradient(180deg, #bfb39b 0%, #998b73 100%); border: 2px solid #8c7d65; margin: 0 -6px; box-shadow: 0 14px 26px rgba(0, 0, 0, 0.75); }
+      @media (max-width: 520px) { .column-pillar { width: 26px; } .marble-tablet { padding: 20px 18px 28px; } }
+    </style>
+  </head>
+  <body>
+    <div id="sky-base" class="sky-layer"></div>
+    <div id="sky-overlay" class="sky-layer"></div>
+    <div id="phaser-bg"></div>
+    <div id="phaser-fx"></div>
+
+    <div class="weather-bar" id="weather-bar">
+      <span id="weather-status">Live Weather</span>
+      <button type="button" onclick="initLiveWeather()">Auto</button>
+      <button type="button" onclick="applyWeatherState('clear_day', 'Clear Day')">Sun</button>
+      <button type="button" onclick="applyWeatherState('twilight', 'Tusculan Dusk')">Dusk</button>
+      <button type="button" onclick="applyWeatherState('clear_night', 'Starry Night')">Night</button>
+      <button type="button" onclick="applyWeatherState('rain', 'Atrium Rain')">Rain</button>
+      <button type="button" onclick="applyWeatherState('storm', 'Thunderstorm')">Storm</button>
+      <button type="button" onclick="applyWeatherState('snow', 'Winter Frost')">Snow</button>
+    </div>
+
+    <div class="sanctuary-stage" id="sanctuary">
+      <svg class="pediment" viewBox="0 0 600 54" preserveAspectRatio="none">
+        <polygon points="300,2 598,54 2,54" fill="#e5dcc9" stroke="#b3a386" stroke-width="2.5" />
+        <polygon points="300,12 556,48 44,48" fill="#d8ccb4" stroke="#bfb299" stroke-width="1.5" />
+        <circle cx="300" cy="34" r="6" fill="#946822" opacity="0.65" />
+      </svg>
+
+      <div class="colonnade-row">
+        <div class="column-pillar" aria-hidden="true">
+          <svg class="column-capital" viewBox="0 0 44 28" preserveAspectRatio="none">
+            <rect x="0" y="0" width="44" height="6" fill="#e5dcc9" stroke="#9c8c70" stroke-width="1.5" />
+            <path d="M2,6 Q8,18 6,28 L38,28 Q36,18 42,6 Z" fill="#d4c7ae" stroke="#9c8c70" stroke-width="1.5" />
+            <circle cx="7" cy="11" r="4" fill="#cbbda3" stroke="#8a7b61" stroke-width="1.2" />
+            <circle cx="37" cy="11" r="4" fill="#cbbda3" stroke="#8a7b61" stroke-width="1.2" />
+          </svg>
+          <div class="column-shaft"></div>
+          <svg class="column-base" viewBox="0 0 44 28" preserveAspectRatio="none">
+            <rect x="4" y="0" width="36" height="8" rx="3" fill="#d4c7ae" stroke="#9c8c70" stroke-width="1.5" />
+            <rect x="2" y="8" width="40" height="8" rx="3" fill="#cbbda3" stroke="#9c8c70" stroke-width="1.5" />
+            <rect x="0" y="16" width="44" height="12" fill="#bfb299" stroke="#8a7b61" stroke-width="1.5" />
+          </svg>
+        </div>
+
+        <main class="marble-tablet" id="marble-tablet">
+          <button type="button" class="weather-toggle" id="weather-toggle" title="Toggle Sky & Weather Controls" aria-label="Toggle Sky & Weather Controls">
+            <svg viewBox="0 0 24 24"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0-5a1 1 0 0 1 1 1v2a1 1 0 1 1-2 0V3a1 1 0 0 1 1-1zm0 17a1 1 0 0 1 1 1v2a1 1 0 1 1-2 0v-2a1 1 0 0 1 1-1zm9-8a1 1 0 1 1 0 2h-2a1 1 0 1 1 0-2h2zM5 11a1 1 0 1 1 0 2H3a1 1 0 1 1 0-2h2zm13.36-5.36a1 1 0 0 1 0 1.41l-1.41 1.41a1 1 0 1 1-1.41-1.41l1.41-1.41a1 1 0 0 1 1.41 0zM8.46 15.54a1 1 0 0 1 0 1.41l-1.41 1.41a1 1 0 1 1-1.41-1.41l1.41-1.41a1 1 0 0 1 1.41 0zm9.9 2.82a1 1 0 0 1-1.41 0l-1.41-1.41a1 1 0 1 1 1.41-1.41l1.41 1.41a1 1 0 0 1 0 1.41zM8.46 8.46a1 1 0 0 1-1.41 0L5.64 7.05a1 1 0 1 1 1.41-1.41l1.41 1.41a1 1 0 0 1 0 1.41z" /></svg>
+          </button>
+
+          <button type="button" class="audio-toggle" id="audio-toggle" title="Toggle Sanctuary Audio" aria-label="Toggle Sanctuary Audio">
+            <svg id="icon-sound-on" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z" /></svg>
+            <svg id="icon-sound-off" viewBox="0 0 24 24" style="display: none;"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z" /></svg>
+          </button>
+
+          <div class="wax-seal-wrap" aria-hidden="true">
+            <svg viewBox="0 0 120 120" width="96" height="96">
+              <defs>
+                <radialGradient id="waxGrad" cx="38%" cy="35%" r="65%">
+                  <stop offset="0%" stop-color="#a82424" /><stop offset="65%" stop-color="#751414" /><stop offset="100%" stop-color="#4a0909" />
+                </radialGradient>
+                <path id="sealTopArc" d="M 20,60 A 40,40 0 1,1 100,60" />
+                <path id="sealBottomArc" d="M 100,60 A 40,40 0 1,1 20,60" />
+              </defs>
+              <path d="M60,4 C71,4 78,10 88,13 C98,16 107,23 111,33 C115,43 118,50 116,61 C114,72 112,82 105,91 C98,100 90,108 79,112 C68,116 58,117 47,114 C36,111 26,105 19,96 C12,87 6,77 5,65 C4,53 7,42 13,32 C19,22 27,13 38,9 C46,6 53,4 60,4 Z" fill="url(#waxGrad)" stroke="#3b0606" stroke-width="2" />
+              <circle cx="60" cy="60" r="46" fill="none" stroke="#d4af37" stroke-width="1.5" opacity="0.85" />
+              <circle cx="60" cy="60" r="30" fill="none" stroke="#d4af37" stroke-width="1" stroke-dasharray="2 2" opacity="0.7" />
+              <text id="seal-app-name" fill="#f2d68a" font-size="10.5" font-weight="700" letter-spacing="2.2" text-anchor="middle">
+                <textPath href="#sealTopArc" startOffset="50%">{{I18N_LOGIN_TITLE}}</textPath>
+              </text>
+              <text fill="#e0be70" font-size="8" font-weight="700" letter-spacing="2" text-anchor="middle" opacity="0.85">
+                <textPath href="#sealBottomArc" startOffset="50%">· M · TVLLIVS ·</textPath>
+              </text>
+              <text x="60" y="65" fill="#f5dc93" font-size="15" font-weight="700" letter-spacing="1.5" text-anchor="middle">SPQR</text>
+            </svg>
+          </div>
+
+          <h1 class="inscription-title">{{I18N_LOGIN_TITLE}}</h1>
+          <div class="divider"><span>M · TVLLIVS · CICERO</span></div>
+          <p class="inscription-quote">
+            “{{I18N_LOGIN_BELOW}}”
+            <span class="cicero-attribution">— Marcus Tullius Cicero</span>
+          </p>
+
+          <form class="login-form" id="login-form" method="post">
+            <input class="base" type="hidden" name="base" value="{{BASE}}" />
+            <input required autofocus id="password-input" class="password-input" type="password" name="password" placeholder="{{I18N_PASSWORD_PLACEHOLDER}}" autocomplete="current-password" />
+            <button class="submit-btn" id="submit-btn" type="submit">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.65 10A5.99 5.99 0 0 0 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6a5.99 5.99 0 0 0 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z" /></svg>
+              <span>{{I18N_SUBMIT}}</span>
+            </button>
+            <div class="error-msg" id="error-msg">{{ERROR}}</div>
+          </form>
+        </main>
+
+        <div class="column-pillar" aria-hidden="true">
+          <svg class="column-capital" viewBox="0 0 44 28" preserveAspectRatio="none">
+            <rect x="0" y="0" width="44" height="6" fill="#e5dcc9" stroke="#9c8c70" stroke-width="1.5" />
+            <path d="M2,6 Q8,18 6,28 L38,28 Q36,18 42,6 Z" fill="#d4c7ae" stroke="#9c8c70" stroke-width="1.5" />
+            <circle cx="7" cy="11" r="4" fill="#cbbda3" stroke="#8a7b61" stroke-width="1.2" />
+            <circle cx="37" cy="11" r="4" fill="#cbbda3" stroke="#8a7b61" stroke-width="1.2" />
+          </svg>
+          <div class="column-shaft"></div>
+          <svg class="column-base" viewBox="0 0 44 28" preserveAspectRatio="none">
+            <rect x="4" y="0" width="36" height="8" rx="3" fill="#d4c7ae" stroke="#9c8c70" stroke-width="1.5" />
+            <rect x="2" y="8" width="40" height="8" rx="3" fill="#cbbda3" stroke="#9c8c70" stroke-width="1.5" />
+            <rect x="0" y="16" width="44" height="12" fill="#bfb299" stroke="#8a7b61" stroke-width="1.5" />
+          </svg>
+        </div>
+      </div>
+      <div class="plinth-top"></div>
+      <div class="plinth-bottom"></div>
+    </div>
+    <script>
+      // =========================================================================
+      // USER WEATHER CONFIGURATION
+      // mode: 'auto'   -> Auto-detects location via ipapi.co
+      // mode: 'coords' -> Uses fixed latitude & longitude below (Zero IP lookup)
+      // =========================================================================
+      const WEATHER_CONFIG = {
+        mode: 'auto',
+        latitude: 32.2226,
+        longitude: -110.9747,
+        label: 'Live Weather'
+      };
+
+      const baseEl = document.querySelector('.base');
+      if (baseEl && baseEl.value === '{{BASE}}') {
+        baseEl.value = window.location.pathname.replace(/\/login\/?$/, '');
+      }
+
+      const weatherToggle = document.getElementById('weather-toggle');
+      const weatherBar = document.getElementById('weather-bar');
+      if (weatherToggle && weatherBar) {
+        weatherToggle.addEventListener('click', () => {
+          weatherToggle.classList.toggle('is-open');
+          weatherBar.classList.toggle('is-visible');
+        });
+      }
+
+      const sealTextPath = document.querySelector('#seal-app-name textPath');
+      if (sealTextPath) {
+        const label = sealTextPath.textContent.trim().toUpperCase();
+        sealTextPath.textContent = label;
+        const sealTextEl = document.getElementById('seal-app-name');
+        if (label.length > 14) {
+          sealTextEl.setAttribute('font-size', '7.5');
+          sealTextEl.setAttribute('letter-spacing', '1.2');
+        } else if (label.length > 9) {
+          sealTextEl.setAttribute('font-size', '9');
+          sealTextEl.setAttribute('letter-spacing', '1.6');
+        }
+      }
+
+      const sanctuary = document.getElementById('sanctuary');
+      requestAnimationFrame(() => sanctuary.classList.add('is-visible'));
+
+      const SanctuaryAudio = (() => {
+        let ctx = null;
+        let muted = localStorage.getItem('cicero_login_muted') === '1';
+        let rainNode = null;
+        let rainGain = null;
+
+        const updateMuteUI = () => {
+          document.getElementById('icon-sound-on').style.display = muted ? 'none' : 'block';
+          document.getElementById('icon-sound-off').style.display = muted ? 'block' : 'none';
+          if (rainGain && ctx) {
+            rainGain.gain.setTargetAtTime(muted ? 0 : rainGain._targetVol || 0, ctx.currentTime, 0.25);
+          }
+        };
+        updateMuteUI();
+
+        document.getElementById('audio-toggle').addEventListener('click', () => {
+          muted = !muted;
+          localStorage.setItem('cicero_login_muted', muted ? '1' : '0');
+          updateMuteUI();
+        });
+
+        const getCtx = () => {
+          if (!ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) ctx = new AudioCtx();
+          }
+          if (ctx && ctx.state === 'suspended') ctx.resume();
+          return ctx;
+        };
+
+        const setAmbientRain = (active, intensity = 0.004) => {
+          const ac = getCtx();
+          if (!ac) return;
+          if (!rainNode) {
+            const len = ac.sampleRate * 2;
+            const buf = ac.createBuffer(1, len, ac.sampleRate);
+            const d = buf.getChannelData(0);
+            for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+            rainNode = ac.createBufferSource();
+            rainNode.buffer = buf;
+            rainNode.loop = true;
+            const filter = ac.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.value = 650;
+            rainGain = ac.createGain();
+            rainGain.gain.value = 0;
+            rainNode.connect(filter);
+            filter.connect(rainGain);
+            rainGain.connect(ac.destination);
+            rainNode.start();
+          }
+          rainGain._targetVol = active ? intensity : 0;
+          rainGain.gain.setTargetAtTime(muted ? 0 : rainGain._targetVol, ac.currentTime, 0.6);
+        };
+
+        const playKeyTap = () => {
+          if (muted) return;
+          const ac = getCtx(); if (!ac) return;
+          const now = ac.currentTime;
+          const osc = ac.createOscillator(); const gain = ac.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(220 + Math.random() * 60, now);
+          osc.frequency.exponentialRampToValueAtTime(65, now + 0.035);
+          gain.gain.setValueAtTime(0.03, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.035);
+          osc.connect(gain); gain.connect(ac.destination);
+          osc.start(now); osc.stop(now + 0.04);
+        };
+        const playBronzeChime = (pitch = 587.33, vol = 0.018) => {
+          if (muted) return;
+          const ac = getCtx(); if (!ac) return;
+          const now = ac.currentTime;
+          const osc = ac.createOscillator(); const g = ac.createGain();
+          osc.type = 'sine'; osc.frequency.setValueAtTime(pitch, now);
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.linearRampToValueAtTime(vol, now + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
+          osc.connect(g); g.connect(ac.destination);
+          osc.start(now); osc.stop(now + 0.62);
+        };
+
+        const playTerracottaClink = (vol = 0.024) => {
+          if (muted) return;
+          const ac = getCtx(); if (!ac) return;
+          const now = ac.currentTime;
+          const base = 780 + Math.random() * 240;
+          [base, base * 1.48].forEach((freq) => {
+            const osc = ac.createOscillator(); const g = ac.createGain();
+            osc.type = 'triangle'; osc.frequency.setValueAtTime(freq, now);
+            osc.frequency.exponentialRampToValueAtTime(freq * 0.85, now + 0.14);
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.linearRampToValueAtTime(vol, now + 0.005);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+            osc.connect(g); g.connect(ac.destination);
+            osc.start(now); osc.stop(now + 0.16);
+          });
+        };
+
+        const playStoneThud = () => {
+          if (muted) return;
+          const ac = getCtx(); if (!ac) return;
+          const now = ac.currentTime;
+          const osc = ac.createOscillator(); const gain = ac.createGain();
+          osc.type = 'sine'; osc.frequency.setValueAtTime(115, now);
+          osc.frequency.exponentialRampToValueAtTime(34, now + 0.35);
+          gain.gain.setValueAtTime(0.22, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+          osc.connect(gain); gain.connect(ac.destination);
+          osc.start(now); osc.stop(now + 0.38);
+        };
+
+        const playTriumphEntrance = () => {
+          if (muted) return;
+          const ac = getCtx(); if (!ac) return;
+          const now = ac.currentTime;
+          const bufferSize = ac.sampleRate * 1.15;
+          const noiseBuffer = ac.createBuffer(1, bufferSize, ac.sampleRate);
+          const data = noiseBuffer.getChannelData(0);
+          let lastOut = 0;
+          for (let i = 0; i < bufferSize; i++) {
+            const white = Math.random() * 2 - 1;
+            data[i] = (lastOut + 0.04 * white) / 1.04;
+            lastOut = data[i]; data[i] *= 2.8;
+          }
+          const noise = ac.createBufferSource(); noise.buffer = noiseBuffer;
+          const filter = ac.createBiquadFilter(); filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(110, now);
+          filter.frequency.linearRampToValueAtTime(240, now + 0.45);
+          filter.frequency.exponentialRampToValueAtTime(75, now + 1.1);
+          const slideGain = ac.createGain();
+          slideGain.gain.setValueAtTime(0.01, now);
+          slideGain.gain.linearRampToValueAtTime(0.22, now + 0.15);
+          slideGain.gain.exponentialRampToValueAtTime(0.001, now + 1.12);
+          noise.connect(filter); filter.connect(slideGain); slideGain.connect(ac.destination);
+          noise.start(now); noise.stop(now + 1.15);
+
+          const clinkTimes = [0.04, 0.11, 0.19, 0.28, 0.39];
+          const clinkFreqs = [1318.5, 1567.98, 1760.0, 2093.0, 2349.3];
+          clinkTimes.forEach((offset, idx) => {
+            const osc = ac.createOscillator(); const g = ac.createGain();
+            osc.type = 'sine'; osc.frequency.setValueAtTime(clinkFreqs[idx], now + offset);
+            g.gain.setValueAtTime(0.0001, now + offset);
+            g.gain.linearRampToValueAtTime(0.016, now + offset + 0.006);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.24);
+            osc.connect(g); g.connect(ac.destination);
+            osc.start(now + offset); osc.stop(now + offset + 0.26);
+          });
+
+          [146.83, 220.0, 369.99].forEach((freq) => {
+            const osc = ac.createOscillator(); const g = ac.createGain();
+            osc.type = 'triangle'; osc.frequency.setValueAtTime(freq, now + 0.05);
+            g.gain.setValueAtTime(0.0001, now + 0.05);
+            g.gain.linearRampToValueAtTime(0.045, now + 0.25);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + 1.25);
+            osc.connect(g); g.connect(ac.destination);
+            osc.start(now + 0.05); osc.stop(now + 1.3);
+          });
+        };
+
+        return { setAmbientRain, playKeyTap, playBronzeChime, playTerracottaClink, playStoneThud, playTriumphEntrance };
+      })();
+
+      let triggerTriumph = () => {};
+      let triggerCrumble = () => {};
+      let triggerInputSpark = () => {};
+      let setSceneWeather = () => {};
+
+      const SKY_GRADIENTS = {
+        clear_day: 'linear-gradient(180deg, #1b3654 0%, #3a5d7c 42%, #8c7a5b 78%, #261d16 100%)',
+        twilight: 'linear-gradient(180deg, #121014 0%, #241b17 48%, #36251b 78%, #17120f 100%)',
+        clear_night: 'linear-gradient(180deg, #070912 0%, #0f1526 52%, #181c2b 82%, #0c0b0e 100%)',
+        rain: 'linear-gradient(180deg, #10151c 0%, #1c242e 48%, #262c33 78%, #111317 100%)',
+        storm: 'linear-gradient(180deg, #090b10 0%, #141821 48%, #1e222b 80%, #0b0c10 100%)',
+        snow: 'linear-gradient(180deg, #1a222b 0%, #2c3845 48%, #3e4a56 80%, #161b21 100%)'
+      };
+
+      window.applyWeatherState = function(stateKey, labelText) {
+        const base = document.getElementById('sky-base');
+        const overlay = document.getElementById('sky-overlay');
+        const grad = SKY_GRADIENTS[stateKey] || SKY_GRADIENTS.twilight;
+        overlay.style.background = grad;
+        overlay.style.opacity = '1';
+        setTimeout(() => { base.style.background = grad; overlay.style.opacity = '0'; }, 2400);
+        const statusEl = document.getElementById('weather-status');
+        if (statusEl && labelText) statusEl.textContent = labelText;
+        SanctuaryAudio.setAmbientRain(stateKey === 'rain' || stateKey === 'storm', stateKey === 'storm' ? 0.007 : 0.004);
+        setSceneWeather(stateKey);
+      };
+
+      window.initLiveWeather = async function() {
+        try {
+          let lat = WEATHER_CONFIG.latitude;
+          let lon = WEATHER_CONFIG.longitude;
+          let locName = WEATHER_CONFIG.label;
+
+          if (WEATHER_CONFIG.mode === 'auto') {
+            const geoRes = await fetch('https://ipapi.co');
+            const geo = await geoRes.json();
+            if (geo && geo.latitude && geo.longitude) {
+              lat = geo.latitude; lon = geo.longitude;
+              locName = [geo.city, geo.region_code].filter(Boolean).join(', ') || 'Local Atrium';
+            }
+          }
+
+          const wxUrl = 'https://open-meteo.com' + lat + '&longitude=' + lon + '&current=weather_code,is_day';
+          const wxRes = await fetch(wxUrl);
+          const wx = await wxRes.json();
+          const code = wx.current.weather_code;
+          const isDay = wx.current.is_day === 1;
+
+          let state = isDay ? 'clear_day' : 'clear_night';
+          let desc = isDay ? 'Clear' : 'Night';
+          if ([95, 96, 99].includes(code)) { state = 'storm'; desc = 'Storm'; }
+          else if ([51, 53, 55, 61, 63, 65, 80, 81, 82].includes(code)) { state = 'rain'; desc = 'Rain'; }
+          else if ([71, 73, 75, 77, 85, 86].includes(code)) { state = 'snow'; desc = 'Snow'; }
+          else if ([1, 2, 3, 45, 48].includes(code)) { state = isDay ? 'twilight' : 'clear_night'; desc = 'Cloudy'; }
+
+          window.applyWeatherState(state, locName + ' (' + desc + ')');
+        } catch (err) {
+          window.applyWeatherState('twilight', 'Tusculan Dusk');
+        }
+      };
+      if (window.Phaser) {
+        function buildRomanTextures(scene) {
+          const gfx = scene.make.graphics({ x: 0, y: 0, add: false });
+
+          gfx.fillStyle(0xffffff, 1);
+          gfx.fillPoints([
+            { x: 8, y: 0 }, { x: 10, y: 6 }, { x: 16, y: 8 }, { x: 10, y: 10 },
+            { x: 8, y: 16 }, { x: 6, y: 10 }, { x: 0, y: 8 }, { x: 6, y: 6 }
+          ], true);
+          gfx.generateTexture('star_glint', 16, 16);
+
+          gfx.clear(); gfx.fillStyle(0xffffff, 1);
+          gfx.fillPoints([{ x: 6, y: 0 }, { x: 11, y: 8 }, { x: 6, y: 16 }, { x: 1, y: 8 }], true);
+          gfx.generateTexture('flame_spark', 12, 16);
+
+          gfx.clear(); gfx.fillStyle(0xcce0f5, 0.8);
+          gfx.fillRect(0, 0, 2, 18);
+          gfx.generateTexture('rain_streak', 2, 18);
+
+          gfx.clear(); gfx.lineStyle(1.5, 0xffffff, 0.9);
+          gfx.lineBetween(6, 0, 6, 12); gfx.lineBetween(0, 6, 12, 6);
+          gfx.lineBetween(2, 2, 10, 10); gfx.lineBetween(10, 2, 2, 10);
+          gfx.generateTexture('snow_flake', 12, 12);
+
+          gfx.clear(); gfx.lineStyle(2, 0xc77d48, 0.9);
+          gfx.strokeCircle(12, 16, 6); gfx.strokeCircle(32, 16, 6);
+          gfx.fillStyle(0xa85828, 1);
+          gfx.fillPoints([
+            { x: 18, y: 4 }, { x: 26, y: 4 }, { x: 25, y: 11 },
+            { x: 31, y: 20 }, { x: 28, y: 34 }, { x: 22, y: 44 },
+            { x: 16, y: 34 }, { x: 13, y: 20 }, { x: 19, y: 11 }
+          ], true);
+          gfx.fillStyle(0xd99b52, 0.85);
+          gfx.fillRect(16, 3, 12, 3); gfx.fillRect(15, 21, 14, 2.5);
+          gfx.generateTexture('bg_amphora', 44, 48);
+
+          gfx.clear(); gfx.fillStyle(0xb58938, 1); gfx.fillEllipse(20, 22, 24, 14);
+          gfx.fillTriangle(30, 18, 42, 19, 30, 25);
+          gfx.lineStyle(2, 0x8f6822, 1); gfx.strokeCircle(8, 19, 5);
+          gfx.fillStyle(0xffb84d, 0.95); gfx.fillTriangle(41, 18, 38, 10, 44, 14);
+          gfx.generateTexture('bg_lamp', 48, 34);
+
+          gfx.clear(); gfx.lineStyle(2.5, 0xd4af37, 0.75); gfx.strokeCircle(32, 32, 28);
+          gfx.lineStyle(1.2, 0xf2d68a, 0.55); gfx.strokeCircle(32, 32, 21);
+          gfx.lineBetween(4, 32, 60, 32); gfx.lineBetween(32, 4, 32, 60);
+          gfx.generateTexture('astrolabe_ring', 64, 64);
+
+          gfx.clear(); gfx.fillStyle(0xffffff, 1); gfx.fillCircle(8, 8, 7.5);
+          gfx.lineStyle(1.5, 0x7d602f, 0.85); gfx.strokeCircle(8, 8, 5.2);
+          gfx.fillStyle(0x9e7f47, 0.65); gfx.fillCircle(8, 8, 2.2);
+          gfx.generateTexture('denarius', 16, 16);
+
+          gfx.clear(); gfx.fillStyle(0xffffff, 1);
+          const leafPath = new Phaser.Curves.Path(0, 6);
+          leafPath.quadraticBezierTo(18, 6, 9, 0);
+          leafPath.quadraticBezierTo(0, 6, 9, 12);
+          gfx.fillPoints(leafPath.getPoints(16), true);
+          gfx.lineStyle(1, 0x5c4918, 0.6); gfx.lineBetween(2, 6, 16, 6);
+          gfx.generateTexture('laurel_leaf', 18, 12);
+
+          gfx.clear(); gfx.fillStyle(0xffffff, 1);
+          const petalPath = new Phaser.Curves.Path(7, 0);
+          petalPath.cubicBezierTo(7, 14, 15, 2, 15, 11);
+          petalPath.cubicBezierTo(7, 0, 0, 11, 0, 2);
+          gfx.fillPoints(petalPath.getPoints(16), true);
+          gfx.generateTexture('rose_petal', 14, 14);
+
+          gfx.clear(); gfx.fillStyle(0xbdb29e, 1);
+          gfx.fillPoints([{ x: 2, y: 0 }, { x: 8, y: 2 }, { x: 6, y: 8 }, { x: 0, y: 6 }], true);
+          gfx.generateTexture('stone_chip', 9, 9);
+        }
+
+        function drawRomanCityLandscape(scene, W, H) {
+          const land = scene.add.graphics();
+          land.fillStyle(0x1f1918, 0.72);
+          const farPts = [{ x: 0, y: H }];
+          for (let x = 0; x <= W + 60; x += 60) {
+            farPts.push({ x, y: H * 0.66 - Math.sin(x * 0.004) * 34 - Math.cos(x * 0.009) * 18 });
+          }
+          farPts.push({ x: W, y: H });
+          land.fillPoints(farPts, true);
+
+          const cityY = H * 0.68;
+          land.fillStyle(0x15110f, 0.9);
+          const aqStart = W * 0.04; const aqWidth = W * 0.24;
+          land.fillRect(aqStart, cityY - 18, aqWidth, 5);
+          land.lineStyle(2, 0x15110f, 0.9);
+          for (let ax = aqStart + 6; ax < aqStart + aqWidth - 14; ax += 22) {
+            land.fillRect(ax, cityY - 14, 5, 32);
+            land.strokeCircle(ax + 11, cityY - 9, 6);
+          }
+
+          const domeX = W * 0.78;
+          land.fillCircle(domeX, cityY - 12, 26);
+          land.fillRect(domeX - 30, cityY - 12, 60, 26);
+          land.fillTriangle(domeX - 34, cityY - 12, domeX, cityY - 26, domeX + 34, cityY - 12);
+          land.fillRect(domeX + 36, cityY - 6, 38, 22);
+          land.fillRect(domeX - 68, cityY - 4, 32, 20);
+
+          land.fillStyle(0x130f0d, 0.92);
+          const midPts = [{ x: 0, y: H }];
+          for (let x = 0; x <= W + 50; x += 50) {
+            midPts.push({ x, y: H * 0.77 - Math.cos(x * 0.005 + 1.2) * 24 - Math.sin(x * 0.011) * 12 });
+          }
+          midPts.push({ x: W, y: H });
+          land.fillPoints(midPts, true);
+
+          const drawCypress = (cx, baseY, h) => {
+            land.fillStyle(0x0d0a09, 0.96);
+            land.fillRect(cx - 2, baseY - 12, 4, 14);
+            land.fillTriangle(cx, baseY - h, cx - h * 0.13, baseY - 10, cx + h * 0.13, baseY - 10);
+          };
+          drawCypress(W * 0.11, H * 0.83, 115); drawCypress(W * 0.145, H * 0.85, 92);
+          drawCypress(W * 0.85, H * 0.82, 125); drawCypress(W * 0.89, H * 0.85, 98); drawCypress(W * 0.92, H * 0.86, 78);
+
+          const railY = H * 0.91;
+          land.fillStyle(0x1c1613, 0.95);
+          land.fillRect(0, railY, W, 6); land.fillRect(0, H - 18, W, 18);
+          for (let bx = 24; bx < W; bx += 42) land.fillRect(bx - 4, railY + 6, 8, H - railY - 24);
+        }
+        class AtriumBackgroundScene extends Phaser.Scene {
+          constructor() { super('AtriumBackground'); }
+          create() {
+            buildRomanTextures(this);
+            const W = this.scale.width; const H = this.scale.height;
+            drawRomanCityLandscape(this, W, H);
+
+            const beamGfx = this.add.graphics();
+            beamGfx.fillStyle(0xf5d793, 0.035);
+            beamGfx.fillPoints([{ x: W * 0.12, y: 0 }, { x: W * 0.34, y: 0 }, { x: W * 0.62, y: H }, { x: W * 0.25, y: H }], true);
+            beamGfx.fillStyle(0xf5d793, 0.025);
+            beamGfx.fillPoints([{ x: W * 0.55, y: 0 }, { x: W * 0.72, y: 0 }, { x: W * 0.92, y: H }, { x: W * 0.66, y: H }], true);
+            this.tweens.add({ targets: beamGfx, alpha: { from: 0.45, to: 1 }, duration: 4200, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+
+            const starEmitter = this.add.particles(0, 0, 'star_glint', {
+              x: { min: 0, max: W }, y: { min: 0, max: H * 0.85 }, lifespan: 6500,
+              speedY: { min: -12, max: -3 }, speedX: { min: -6, max: 6 }, rotate: { min: -30, max: 30 },
+              scale: { start: 0.15, end: 0.42 }, alpha: { start: 0, end: 0.35, ease: 'Sine.easeInOut' },
+              tint: 0xf5d78c, frequency: 340, blendMode: 'ADD'
+            });
+
+            const brazierCfg = {
+              y: { min: H * 0.55, max: H * 0.9 }, lifespan: { min: 2400, max: 4000 },
+              speedY: { min: -75, max: -30 }, speedX: { min: -16, max: 16 },
+              scale: { start: 0.55, end: 0.08 }, alpha: { start: 0.8, end: 0 },
+              tint: [0xff9d3b, 0xe85d1a, 0xffcf70], frequency: 130, blendMode: 'ADD'
+            };
+            const leftBrazier = this.add.particles(0, 0, 'flame_spark', { ...brazierCfg, x: { min: 12, max: 60 } });
+            const rightBrazier = this.add.particles(0, 0, 'flame_spark', { ...brazierCfg, x: { min: W - 60, max: W - 12 } });
+
+            const rainEmitter = this.add.particles(0, 0, 'rain_streak', {
+              x: { min: -80, max: W + 80 }, y: -20, lifespan: 1100,
+              speedY: { min: 520, max: 740 }, speedX: { min: -85, max: -55 },
+              angle: 8, scaleY: { min: 0.8, max: 1.4 }, alpha: { start: 0.45, end: 0.15 },
+              frequency: 22, emitting: false
+            });
+
+            const snowEmitter = this.add.particles(0, 0, 'snow_flake', {
+              x: { min: 0, max: W }, y: -15, lifespan: 6500,
+              speedY: { min: 35, max: 75 }, speedX: { min: -25, max: 25 },
+              rotate: { min: 0, max: 360 }, scale: { start: 0.45, end: 0.85 },
+              alpha: { start: 0.75, end: 0.1 }, frequency: 110, emitting: false
+            });
+
+            const lightningFlash = this.add.rectangle(W / 2, H / 2, W, H, 0xdbeafe, 0);
+            let stormTimer = null;
+
+            setSceneWeather = (stateKey) => {
+              rainEmitter.stop(); snowEmitter.stop();
+              if (stormTimer) { stormTimer.remove(); stormTimer = null; }
+              beamGfx.setVisible(stateKey === 'clear_day' || stateKey === 'twilight');
+              starEmitter.setFrequency(stateKey === 'clear_night' ? 160 : 380);
+              const isWet = stateKey === 'rain' || stateKey === 'storm';
+              leftBrazier.setFrequency(isWet ? 340 : 130);
+              rightBrazier.setFrequency(isWet ? 340 : 130);
+
+              if (stateKey === 'rain') { rainEmitter.setFrequency(26); rainEmitter.start(); }
+              else if (stateKey === 'storm') {
+                rainEmitter.setFrequency(12); rainEmitter.start();
+                stormTimer = this.time.addEvent({
+                  delay: 4800, loop: true,
+                  callback: () => { if (Math.random() > 0.35) this.tweens.add({ targets: lightningFlash, alpha: { from: 0.28, to: 0 }, duration: 280, yoyo: true, repeat: 1 }); }
+                });
+              } else if (stateKey === 'snow') { snowEmitter.start(); }
+            };
+
+            this.hitSpark = this.add.particles(0, 0, 'star_glint', {
+              lifespan: 650, speed: { min: 35, max: 130 }, scale: { start: 0.45, end: 0 },
+              alpha: { start: 0.85, end: 0 }, tint: [0xf5d77f, 0xd4af37], blendMode: 'ADD', emitting: false
+            });
+
+            this.drifters = [];
+            this.notes = [440, 493.88, 587.33, 659.25, 739.99];
+            const types = ['astrolabe_ring', 'bg_amphora', 'bg_lamp'];
+            for (let i = 0; i < 15; i++) {
+              const kind = types[i % 3];
+              const obj = this.add.image(Math.random() * W, Math.random() * H * 0.84, kind);
+              obj.setAlpha(kind === 'astrolabe_ring' ? 0.28 : 0.45);
+              obj.setScale(0.85 + Math.random() * 0.35);
+              obj.vx = (Math.random() - 0.5) * 28; obj.vy = -8 - Math.random() * 14;
+              obj.vRot = (Math.random() - 0.5) * 0.35; obj.kind = kind;
+              obj.radius = (kind === 'astrolabe_ring' ? 28 : 22) * obj.scaleX; obj.cooldown = 0;
+              this.drifters.push(obj);
+            }
+
+            this.input.on('pointermove', (ptr) => {
+              this.drifters.forEach((obj) => {
+                if (obj.cooldown > 0) return;
+                const dist = Phaser.Math.Distance.Between(ptr.x, ptr.y, obj.x, obj.y);
+                if (dist < obj.radius + 14) {
+                  obj.cooldown = 380;
+                  const angle = Phaser.Math.Angle.Between(ptr.x, ptr.y, obj.x, obj.y);
+                  obj.vx = Math.cos(angle) * 195; obj.vy = Math.sin(angle) * 195;
+                  obj.vRot = (Math.random() > 0.5 ? 1 : -1) * 4.2;
+                  this.hitSpark.emitParticleAt(obj.x, obj.y, 10);
+                  this.tweens.add({ targets: obj, alpha: 0.88, duration: 150, yoyo: true });
+                  if (obj.kind === 'astrolabe_ring') SanctuaryAudio.playBronzeChime(this.notes[Math.floor(Math.random() * this.notes.length)]);
+                  else SanctuaryAudio.playTerracottaClink(0.025);
+                }
+              });
+            });
+
+            this.input.on('pointerdown', (ptr) => {
+              const ripple = this.add.circle(ptr.x, ptr.y, 10, 0xf2d388, 0).setStrokeStyle(2, 0xd4af37, 0.65);
+              this.tweens.add({ targets: ripple, radius: 180, alpha: 0, duration: 650, ease: 'Cubic.easeOut', onComplete: () => ripple.destroy() });
+              this.hitSpark.emitParticleAt(ptr.x, ptr.y, 14);
+              SanctuaryAudio.playBronzeChime(369.99);
+              this.drifters.forEach((obj) => {
+                const dist = Phaser.Math.Distance.Between(ptr.x, ptr.y, obj.x, obj.y);
+                if (dist < 230) {
+                  const angle = Phaser.Math.Angle.Between(ptr.x, ptr.y, obj.x, obj.y);
+                  const force = (1 - dist / 230) * 260;
+                  obj.vx += Math.cos(angle) * force; obj.vy += Math.sin(angle) * force;
+                  obj.vRot += (Math.random() - 0.5) * 5;
+                }
+              });
+            });
+
+            window.initLiveWeather();
+          }
+
+          update(time, delta) {
+            const dt = delta / 1000; const W = this.scale.width; const H = this.scale.height;
+            this.drifters.forEach((obj) => {
+              if (obj.cooldown > 0) obj.cooldown -= delta;
+              obj.x += obj.vx * dt; obj.y += obj.vy * dt; obj.rotation += obj.vRot * dt;
+              obj.vx *= 0.986; obj.vy = obj.vy * 0.986 - 0.16; obj.vRot *= 0.986;
+              if (obj.y < -50) { obj.y = H + 50; obj.x = Math.random() * W; }
+              if (obj.x < -50) obj.x = W + 50; if (obj.x > W + 50) obj.x = -50;
+            });
+
+            for (let i = 0; i < this.drifters.length; i++) {
+              for (let j = i + 1; j < this.drifters.length; j++) {
+                const a = this.drifters[i]; const b = this.drifters[j];
+                const dx = b.x - a.x; const dy = b.y - a.y;
+                const dist = Math.hypot(dx, dy); const minDist = a.radius + b.radius;
+                if (dist > 0 && dist < minDist) {
+                  const nx = dx / dist; const ny = dy / dist;
+                  const overlap = (minDist - dist) * 0.52;
+                  a.x -= nx * overlap; a.y -= ny * overlap; b.x += nx * overlap; b.y += ny * overlap;
+                  const rvx = b.vx - a.vx; const rvy = b.vy - a.vy;
+                  const velAlongNormal = rvx * nx + rvy * ny;
+                  if (velAlongNormal < 0) {
+                    const impulse = -1.75 * velAlongNormal * 0.5;
+                    a.vx -= impulse * nx; a.vy -= impulse * ny; b.vx += impulse * nx; b.vy += impulse * ny;
+                    a.vRot += (Math.random() - 0.5) * 3; b.vRot += (Math.random() - 0.5) * 3;
+                    const impactSpeed = Math.abs(velAlongNormal);
+                    if (impactSpeed > 28 && a.cooldown <= 0 && b.cooldown <= 0) {
+                      a.cooldown = 320; b.cooldown = 320;
+                      this.hitSpark.emitParticleAt((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, 8);
+                      const vol = Math.min(0.032, impactSpeed * 0.00016);
+                      if (a.kind === 'astrolabe_ring' || b.kind === 'astrolabe_ring') SanctuaryAudio.playBronzeChime(this.notes[Math.floor(Math.random() * this.notes.length)], vol);
+                      else SanctuaryAudio.playTerracottaClink(vol);
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        class CyclonicSwirlProcessor extends Phaser.GameObjects.Particles.ParticleProcessor {
+          constructor(originX, originY) { super(originX, originY, true); }
+          update(particle, delta, step) {
+            if (particle.lifeT < 0.08) return;
+            const swirlFactor = Math.min(1, (particle.lifeT - 0.08) * 3.0);
+            const dx = particle.x - this.x; const dy = particle.y - this.y;
+            const dist = Math.max(24, Math.hypot(dx, dy));
+            const tx = -dy / dist; const ty = dx / dist;
+            const rx = dx / dist; const ry = dy / dist;
+            const brake = particle.lifeT < 0.35 ? 4.2 : 1.6;
+            particle.velocityX *= Math.max(0, 1 - brake * step);
+            particle.velocityY *= Math.max(0, 1 - brake * step);
+            const orbitSpeed = 880 * swirlFactor * step;
+            const expandSpeed = (90 + 210 * particle.lifeT) * swirlFactor * step;
+            particle.velocityX += tx * orbitSpeed + rx * expandSpeed;
+            particle.velocityY += ty * orbitSpeed + ry * expandSpeed;
+          }
+        }
+
+        class TriumphForegroundScene extends Phaser.Scene {
+          constructor() { super('TriumphForeground'); }
+          create() {
+            buildRomanTextures(this);
+            const W = this.scale.width; const H = this.scale.height;
+
+            const inputSparkEmitter = this.add.particles(0, 0, 'star_glint', {
+              lifespan: 900, speedY: { min: -28, max: -10 }, speedX: { min: -12, max: 12 },
+              scale: { start: 0.35, end: 0 }, alpha: { start: 0.75, end: 0 }, tint: 0xe3be6f, blendMode: 'ADD', emitting: false
+            });
+            triggerInputSpark = (rect) => {
+              for (let i = 0; i < 10; i++) inputSparkEmitter.emitParticleAt(rect.left + Math.random() * rect.width, rect.bottom - 2, 1);
+            };
+
+            const crumbleEmitter = this.add.particles(0, 0, 'stone_chip', {
+              lifespan: 1100, speedY: { min: 40, max: 180 }, speedX: { min: -60, max: 60 },
+              gravityY: 380, rotate: { min: 0, max: 360 }, scale: { start: 0.9, end: 0.4 }, alpha: { start: 0.9, end: 0 }, emitting: false
+            });
+            triggerCrumble = (rect) => {
+              for (let i = 0; i < 24; i++) crumbleEmitter.emitParticleAt(rect.left + Math.random() * rect.width, rect.bottom - 4, 1);
+            };
+
+            const swirlProc = new CyclonicSwirlProcessor(W / 2, H / 2);
+            const makeTriumphEmitter = (tex, tints, scaleRange) => {
+              const em = this.add.particles(0, 0, tex, {
+                speed: { min: 150, max: 310 }, angle: { min: 0, max: 360 },
+                gravityY: 0, lifespan: 2100, alpha: { start: 1, end: 0, ease: 'Cubic.easeIn' },
+                rotate: { min: -540, max: 540 }, scale: scaleRange, tint: tints, emitting: false
+              });
+              em.addParticleProcessor(swirlProc);
+              return em;
+            };
+
+            const coinEmitter = makeTriumphEmitter('denarius', [0xf5d469, 0xd4af37, 0xe2e6eb, 0xc4cbd4], { start: 1.05, end: 0.65 });
+            const leafEmitter = makeTriumphEmitter('laurel_leaf', [0xd4af37, 0x8f9e45, 0xb8962e, 0x6f8236], { start: 1.15, end: 0.7 });
+            const petalEmitter = makeTriumphEmitter('rose_petal', [0x9e1b1b, 0xc22b2b, 0x7a1212], { start: 1.1, end: 0.65 });
+
+            triggerTriumph = (x, y) => {
+              swirlProc.x = x; swirlProc.y = y;
+              const ring = this.add.circle(x, y, 14, 0xf2d388, 0).setStrokeStyle(3, 0xf2d388, 0.9);
+              this.tweens.add({ targets: ring, radius: Math.max(W, H) * 0.55, alpha: 0, duration: 950, ease: 'Cubic.easeOut', onComplete: () => ring.destroy() });
+              coinEmitter.explode(36, x, y);
+              leafEmitter.explode(44, x, y);
+              petalEmitter.explode(36, x, y);
+            };
+          }
+        }
+
+        new Phaser.Game({ type: Phaser.AUTO, parent: 'phaser-bg', transparent: true, scale: { mode: Phaser.Scale.RESIZE, width: window.innerWidth, height: window.innerHeight }, scene: [AtriumBackgroundScene] });
+        new Phaser.Game({ type: Phaser.AUTO, parent: 'phaser-fx', transparent: true, scale: { mode: Phaser.Scale.RESIZE, width: window.innerWidth, height: window.innerHeight }, scene: [TriumphForegroundScene] });
+      }
+
+      const form = document.getElementById('login-form');
+      const submitBtn = document.getElementById('submit-btn');
+      const errorMsg = document.getElementById('error-msg');
+      const passwordInput = document.getElementById('password-input');
+      const tabletEl = document.getElementById('marble-tablet');
+
+      passwordInput.addEventListener('focus', () => triggerInputSpark(passwordInput.getBoundingClientRect()));
+      passwordInput.addEventListener('keydown', () => SanctuaryAudio.playKeyTap());
+
+      form.addEventListener('submit', async (e) => {
+        if (!window.fetch) return;
+        e.preventDefault();
+        submitBtn.disabled = true; errorMsg.textContent = ''; sanctuary.classList.remove('is-error');
+        const formData = new URLSearchParams(new FormData(form));
+        try {
+          const response = await fetch(window.location.href, {
+            method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: formData.toString()
+          });
+          const html = await response.text();
+          const doc = new DOMParser().parseFromString(html, 'text/html');
+          const returnedError = doc.querySelector('.error, .error-msg, [class*="error"]');
+
+          if (returnedError && returnedError.textContent.trim() !== '') {
+            errorMsg.textContent = returnedError.textContent.trim();
+            submitBtn.disabled = false; passwordInput.value = ''; passwordInput.focus();
+            SanctuaryAudio.playStoneThud(); triggerCrumble(tabletEl.getBoundingClientRect());
+            void sanctuary.offsetWidth; sanctuary.classList.add('is-error');
+            return;
+          }
+
+          const rect = submitBtn.getBoundingClientRect();
+          SanctuaryAudio.playTriumphEntrance();
+          triggerTriumph(rect.left + rect.width / 2, rect.top + rect.height / 2);
+          sanctuary.classList.add('is-entering');
+          setTimeout(() => { window.location.href = response.redirected ? response.url : (baseEl.value || '') + '/'; }, 1350);
+        } catch (err) { form.submit(); }
+      });
+    </script>
+  </body>
+</html>

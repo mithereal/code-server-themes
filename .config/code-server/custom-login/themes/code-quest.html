@@ -1,0 +1,1313 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Code-Quest — {{I18N_LOGIN_TITLE}}</title>
+    <link rel="icon" href="{{CS_STATIC_BASE}}/src/browser/media/favicon.ico" type="image/x-icon" />
+      <script src="{{CS_STATIC_BASE}}/src/browser/pages/static/phaser.min.js"></script>
+    <style>
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+        background: #0c0a14; color: #f8f4e8;
+        font-family: 'Courier New', Courier, monospace;
+        display: flex; align-items: center; justify-content: center;
+        image-rendering: pixelated;
+      }
+      #phaser-game { position: fixed; inset: 0; z-index: 1; }
+      .flash-overlay {
+        position: fixed; inset: 0; z-index: 35; background: #fffbe6;
+        opacity: 0; pointer-events: none; transition: opacity 0.12s steps(2);
+      }
+      .curse-banner {
+        position: fixed; top: 18px; left: 50%; transform: translateX(-50%) translateY(-150%);
+        z-index: 40; width: 92%; max-width: 600px;
+        background: #08080c; border: 4px solid #f8f4e8;
+        box-shadow: 0 0 0 4px #08080c, 0 10px 28px rgba(0, 0, 0, 0.85);
+        padding: 12px 16px; text-align: center;
+        transition: transform 0.3s steps(5); pointer-events: none;
+      }
+      .curse-banner.is-shown { transform: translateX(-50%) translateY(0); }
+      .curse-banner-inner { font-size: 13px; font-weight: 700; letter-spacing: 0.12em; color: #f8f4e8; }
+      .nes-stage {
+        position: relative; z-index: 20; width: 100%; max-width: 480px; padding: 14px;
+        pointer-events: none; transition: opacity 0.6s steps(5), transform 0.6s steps(5);
+      }
+      .nes-stage.is-entering { opacity: 0; transform: scale(1.06); }
+      @keyframes nes-hit {
+        0%, 100% { transform: translateX(0); }
+        25% { transform: translateX(-8px); }
+        50% { transform: translateX(8px); }
+        75% { transform: translateX(-4px); }
+      }
+      .nes-stage.is-error { animation: nes-hit 0.32s steps(4); }
+      .nes-box {
+        pointer-events: auto; position: relative;
+        background: rgba(10, 9, 16, 0.92); border: 4px solid #f8f4e8;
+        box-shadow: inset 0 0 0 4px #7a1c1c, 0 0 0 4px #08080c, 0 20px 50px rgba(0, 0, 0, 0.85);
+        padding: 18px 24px 22px; text-align: center;
+      }
+      .nes-icon-btn {
+        position: absolute; top: 10px; width: 28px; height: 28px;
+        background: #181424; border: 2px solid #d4af37; color: #f5d77f;
+        font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+        display: flex; align-items: center; justify-content: center; padding: 0;
+      }
+      .nes-icon-btn.left { left: 12px; }
+      .nes-icon-btn.right { right: 12px; }
+      .nes-icon-btn:hover { background: #7a1c1c; color: #ffffff; }
+      .nes-icon-btn.is-muted { opacity: 0.45; }
+      .hud-strip {
+        display: flex; justify-content: space-between; align-items: center; gap: 5px;
+        margin: 26px 0 10px; padding: 6px 8px;
+        background: #14101f; border: 2px solid #524539;
+        font-size: 10px; font-weight: 700; letter-spacing: 0.06em; color: #d4af37;
+      }
+      .hud-hearts { color: #e03c3c; letter-spacing: 1px; }
+      .hud-shield { color: #93c5fd; }
+      .hud-sub {
+        color: #60a5fa; border: 1px solid #d4af37; padding: 2px 6px;
+        background: #0c0a14; cursor: pointer; user-select: none;
+      }
+      .hud-sub:hover { background: #261b38; border-color: #ffffff; }
+      .nes-title {
+        margin: 4px 0 0; font-size: 23px; font-weight: 700; letter-spacing: 0.2em;
+        color: #f8f4e8; text-shadow: 3px 3px 0 #7a1c1c;
+      }
+      .nes-sub { margin: 4px 0 10px; font-size: 11px; font-weight: 700; letter-spacing: 0.2em; color: #d4af37; }
+      .nes-quote { margin: 0 0 14px; font-size: 11.5px; line-height: 1.45; color: #cfc6b4; }
+      .nes-form { display: flex; flex-direction: column; gap: 10px; }
+      .nes-input {
+        width: 100%; padding: 10px 14px; font-family: inherit; font-size: 14px; font-weight: 700;
+        letter-spacing: 0.14em; text-align: center; color: #f8f4e8;
+        background: #161321; border: 3px solid #b3a386; outline: none;
+      }
+      .nes-input:focus { border-color: #f5d77f; background: #201b30; }
+      .nes-btn {
+        width: 100%; padding: 11px 16px; font-family: inherit; font-size: 13px; font-weight: 700;
+        letter-spacing: 0.16em; color: #f8f4e8; cursor: pointer;
+        background: #7a1c1c; border: 3px solid #f8f4e8; box-shadow: inset -3px -3px 0 #470d0d;
+      }
+      .nes-btn:hover { background: #9c2424; }
+      .controls-hint { margin-top: 8px; font-size: 9.5px; color: #9c8c70; letter-spacing: 0.05em; }
+      .nes-error { color: #ff6b6b; font-size: 12px; font-weight: 700; }
+      .nes-error:empty { display: none; }
+              .nes-icon-btn.mid-right { right: 46px; }
+      .nes-stage {
+        transform-origin: top right;
+        transition: opacity 0.35s steps(5), transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .nes-stage.is-minimized {
+        opacity: 0;
+        transform: translate(35vw, -35vh) scale(0.05);
+        pointer-events: none;
+      }
+      .nes-stage.is-minimized .nes-box {
+        pointer-events: none;
+      }
+      .hamburger-btn {
+        position: fixed; top: 14px; right: 14px; z-index: 50;
+        width: 36px; height: 36px;
+        background: #181424; border: 3px solid #d4af37; color: #f5d77f;
+        box-shadow: 0 0 0 3px #08080c, 0 6px 18px rgba(0, 0, 0, 0.85);
+        font-family: inherit; font-size: 18px; font-weight: 700; cursor: pointer;
+        display: none; align-items: center; justify-content: center; padding: 0;
+      }
+      .hamburger-btn.is-visible { display: flex; }
+      .hamburger-btn:hover { background: #7a1c1c; color: #ffffff; border-color: #f8f4e8; }
+      .hud-progress {
+        margin-bottom: 8px; font-size: 10px; font-weight: 700;
+        letter-spacing: 0.12em; color: #86efac;
+      }
+    .ng-plus-btn {
+      display: none;
+      margin: 0 auto 10px;
+      padding: 5px 12px;
+      background: #181424;
+      border: 2px solid #86efac;
+      color: #86efac;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      cursor: pointer;
+    }
+    .ng-plus-btn.is-visible { display: inline-block; }
+    .ng-plus-btn:hover { background: #14532d; color: #ffffff; border-color: #ffffff; }
+
+    </style>
+  </head>
+  <body>
+    <div id="phaser-game"></div>
+    <div class="flash-overlay" id="flash-overlay"></div>
+    <div class="curse-banner" id="curse-banner">
+      <div class="curse-banner-inner" id="curse-text">WHAT A HORRIBLE NIGHT TO HAVE A CURSE.</div>
+    </div>
+
+    <button type="button" class="hamburger-btn" id="hamburger-toggle" title="Restore Login Window">☰</button>
+
+    <div class="nes-stage" id="nes-stage">
+        <main class="nes-box">
+            <button type="button" class="nes-icon-btn left" id="cycle-toggle" title="Toggle Day / Horrible Night">☾</button>
+            <button type="button" class="nes-icon-btn mid-right" id="minimize-toggle" title="Minimize to Upper-Right Menu">_</button>
+            <button type="button" class="nes-icon-btn right" id="audio-toggle" title="Toggle 8-Bit Sound">♪</button>
+
+            <div class="hud-strip">
+                <span><span class="hud-hearts" id="hud-hearts">♥♥♥♥♥♥</span> <span class="hud-shield" id="hud-shield"></span></span>
+                <span id="hud-whip">LEATHER</span>
+                <span class="hud-sub" id="hud-sub" title="Double-click to use sub-weapon">WATER</span>
+                <span id="hud-mode">AUTO</span>
+            </div>
+
+            <h1 class="nes-title">CODE-QUEST</h1>
+            <div class="nes-sub" id="hud-zone-label">— SIMON'S REPO QUEST —</div>
+            <div class="hud-progress" id="hud-progress">REPOS PURIFIED: 0 / 0</div>
+            <div class="hud-progress" id="hud-progress">REPOS PURIFIED: 0 / 0</div>
+            <button type="button" class="ng-plus-btn" id="ng-plus-btn">↻ ENTER NEW GAME+ (HARDER)</button>
+            <p class="nes-quote">“<span id="cicero-quote-text">{{I18N_LOGIN_BELOW}}</span>”</p>
+
+        <form class="nes-form" id="login-form" method="post">
+          <input class="nes-input" type="text" name="base" value="./" hidden />
+          <input required autofocus id="password-input" class="nes-input" type="password" name="password" placeholder="{{I18N_PASSWORD_PLACEHOLDER}}" autocomplete="current-password" />
+          <button class="nes-btn" id="submit-btn" type="submit">► {{I18N_SUBMIT}}</button>
+          <div class="nes-error" id="error-msg">{{ERROR}}</div>
+        </form>
+        <div class="controls-hint">CLICK BG: WHIP (Z) · DBL-CLICK [WATER/CROSS] OR [X]: ITEM · ARROWS/SPACE: MOVE & JUMP</div>
+      </main>
+    </div>
+    <script>
+        fetch('{{CS_STATIC_BASE}}/src/browser/pages/static/quote.json', { cache: 'no-store' })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => {
+            if (data && data.quote) document.getElementById('cicero-quote-text').textContent = data.quote.trim();
+          })
+          .catch(() => {});
+
+                      const ChiptuneAudio = (() => {
+                        let ctx = null, muted = localStorage.getItem('code_quest_muted') === '1';
+                        const btn = document.getElementById('audio-toggle');
+                        if (muted) btn.classList.add('is-muted');
+                        btn.addEventListener('click', () => {
+                          muted = !muted;
+                          localStorage.setItem('code_quest_muted', muted ? '1' : '0');
+                          btn.classList.toggle('is-muted', muted);
+                        });
+                        const getCtx = () => {
+                          if (muted) return null;
+                          if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) ctx = new AC(); }
+                          if (ctx && ctx.state === 'suspended') ctx.resume();
+                          return ctx;
+                        };
+                        const tone = (freq, dur, type = 'square', vol = 0.03, delay = 0) => {
+                          const ac = getCtx(); if (!ac) return;
+                          const t = ac.currentTime + delay;
+                          const osc = ac.createOscillator(), g = ac.createGain();
+                          osc.type = type; osc.frequency.setValueAtTime(freq, t);
+                          g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+                          osc.connect(g); g.connect(ac.destination); osc.start(t); osc.stop(t + dur + 0.01);
+                        };
+                        return {
+                          playWhip: () => { tone(620, 0.04, 'sawtooth', 0.025, 0); tone(180, 0.08, 'square', 0.02, 0.03); },
+                          playJump: () => { tone(220, 0.07, 'square', 0.018, 0); tone(350, 0.09, 'square', 0.016, 0.05); },
+                          playHit: () => { tone(145, 0.11, 'sawtooth', 0.04, 0); tone(80, 0.16, 'triangle', 0.04, 0.05); },
+                          playBlock: () => { tone(780, 0.05, 'square', 0.035, 0); tone(1180, 0.11, 'triangle', 0.03, 0.04); },
+                          playFire: () => { tone(310, 0.14, 'sawtooth', 0.03, 0); tone(480, 0.18, 'square', 0.025, 0.06); },
+                          playCross: () => { [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((n, i) => tone(n, 0.16, 'square', 0.035, i * 0.06)); },
+                          playUpgrade: () => { [440, 554.37, 659.25, 880].forEach((n, i) => tone(n, 0.12, 'square', 0.03, i * 0.07)); },
+                          playDoor: () => { [196, 246.94, 293.66, 392].forEach((n, i) => tone(n, 0.14, 'triangle', 0.03, i * 0.09)); },
+                          playBossRoar: () => { [130.81, 123.47, 110, 98].forEach((n, i) => tone(n, 0.18, 'sawtooth', 0.035, i * 0.1)); },
+                          playHeart: () => { tone(987.77, 0.08, 'square', 0.025, 0); tone(1318.51, 0.18, 'square', 0.025, 0.07); },
+                          playCurseChime: (isNight) => {
+                            const notes = isNight ? [329.63, 311.13, 293.66, 246.94] : [261.63, 329.63, 392, 523.25];
+                            notes.forEach((n, i) => tone(n, 0.22, 'triangle', 0.035, i * 0.16));
+                          },
+                          playStageClear: () => {
+                            [392, 523.25, 659.25, 783.99, 659.25, 1046.5].forEach((n, i) => tone(n, i === 5 ? 0.45 : 0.14, 'square', 0.035, i * 0.12));
+                          }
+                        };
+                      })();
+
+                      function buildPixelTextures(scene) {
+                        const drawGrid = (key, rows, palette, pxSize = 2) => {
+                          const g = scene.make.graphics({ x: 0, y: 0, add: false });
+                          for (let y = 0; y < rows.length; y++) {
+                            for (let x = 0; x < rows[0].length; x++) {
+                              const ch = rows[y][x];
+                              if (ch !== '.' && palette[ch]) { g.fillStyle(palette[ch], 1); g.fillRect(x * pxSize, y * pxSize, pxSize, pxSize); }
+                            }
+                          }
+                          g.generateTexture(key, rows[0].length * pxSize, rows.length * pxSize);
+                        };
+
+                        const simonPal = {
+                          H: 0x9e5b28, h: 0xd98a3c, R: 0xc92424, r: 0x7d1414,
+                          S: 0xf7cca4, s: 0xc9946b, F: 0xd9cfb8, f: 0x9c8e78,
+                          L: 0x7a4922, l: 0x4a2a10, G: 0xf2cf66, K: 0x17131c
+                        };
+                        drawGrid('hunter_0', [
+                          '.....HHHHHH.......', '....HhhhhhhH......', '...RRRRRRRRRR.....', '..HhhSSSSSShH.....',
+                          '..HhhSKSSKShH.....', '.Hhh.SSSSSsH......', '.Hh..FffffF.......', '.rrLLFffffFLL.....',
+                          'rrrLlLGGGGLLlL....', 'rrrLlLffffLLlL....', 'rr.SS.LLLL.SS.....', 'rr.ss.GGGG.ss.....',
+                          'r.....LllL........', '.....Lll.Lll......', '....Lll...Lll.....', '....LL.....LL.....',
+                          '...lll.....lll....', '...KKK.....KKK....'
+                        ], simonPal, 2);
+                        drawGrid('hunter_1', [
+                          '.....HHHHHH.......', '....HhhhhhhH......', '...RRRRRRRRRR.....', '..HhhSSSSSShH.....',
+                          '..HhhSKSSKShH.....', '.Hhh.SSSSSsH......', '.Hh..FffffF.......', 'rrrLLFffffFLL.....',
+                          'rrrLlLGGGGLLlL....', 'rr.LlLffffLLlL....', 'rr..S.LLLL.S......', 'r.....GGGG........',
+                          '......LllL........', '......LllLll......', '......LllLll......', '......LL.LL.......',
+                          '.....lll.lll......', '.....KKK.KKK......'
+                        ], simonPal, 2);
+                        drawGrid('hunter_atk', [
+                          '......HHHHHH......', '.....HhhhhhhH.....', '....RRRRRRRRRR....', '...HhhSSSSSShH....',
+                          '...HhhSKSSKShH....', '..Hhh.SSSSSsH.....', '.Hhh..FffffF......', 'rrrLLFffffFLLSS...',
+                          'rrrLlLGGGGLLlLss..', 'rr.LlLffffLL......', 'rr.ss.LLLL........', 'r.....GGGG........',
+                          '.....Lll.Lll......', '....Lll...Lll.....', '....LL.....LL.....', '...lll.....lll....',
+                          '...KKK.....KKK....', '..................'
+                        ], simonPal, 2);
+
+                        drawGrid('whip_0', ['....................', 'LLLLLLLLLLLLLLLLLLLL', 'llllllllllllllllllll', '....................'], { L: 0x9e6234, l: 0x5c3618 }, 2);
+                        drawGrid('whip_1', ['........................KK..', 'GGGG.GGGG.GGGG.GGGG.GGGGKWWK', 'ggggggggggggggggggggggggKWWK', '........................KK..'], { G: 0xf2cf66, g: 0x9e7a22, K: 0x64748b, W: 0xffffff }, 2);
+                        drawGrid('whip_2', ['..........................RR..', 'RRRR.YYYY.RRRR.YYYY.RRRR.RYWYR', 'yyyy.rrrr.yyyy.rrrr.yyyy.RYWYR', '..........................RR..'], { R: 0xff4522, Y: 0xfff08a, y: 0xff9d2e, r: 0xb81d13, W: 0xffffff }, 2);
+
+                        drawGrid('item_shield', ['.GGGGGG.', 'GSSSSSSG', 'GSBBBBBG', 'GSBGGGBG', 'GSBGGGBG', '.GSBBBG.', '..GSSG..', '...GG...'], { G: 0xf2cf66, S: 0xdbeafe, B: 0x2563eb }, 2);
+
+                        const zPal = { G: 0x5f8255, g: 0x3e5937, E: 0xff3b3b, C: 0x3b4659, c: 0x252c38, B: 0xd9cfb8 };
+                        drawGrid('zombie_0', ['....GGGGGG....', '...GggggggG...', '...GgEGEGgG...', '...GggggggG...', '....GggggG....', 'GGGGCCCCCC....', 'ggggCccccC....', '....CcBBcC....', '....CccccC....', '....CCCCCC....', '....Ccc.Ccc...', '...Ccc...Ccc..', '...cc.....cc..', '..gg.......gg.'], zPal, 2);
+                        drawGrid('zombie_1', ['....GGGGGG....', '...GggggggG...', '...GgEGEGgG...', '...GggggggG...', '....GggggG....', '.GGGGCCCCCC...', '.ggggCccccC...', '.....CcBBcC...', '.....CccccC...', '.....CCCCCC...', '.....CccCcc...', '.....CccCcc...', '.....cc.cc....', '....gg...gg...'], zPal, 2);
+
+                        const skPal = { B: 0xf2ead8, b: 0xb0a694, E: 0xff2a2a };
+                        drawGrid('skel_0', ['....BBBBBB....', '...BbbbbbbB...', '...BbEBBbEB...', '....BbbbbB....', '.....BBBB.....', '..BBBBBBBBBB..', '.Bb..BbbB..bB.', 'Bb...BBBB...bB', '.....BbbB.....', '....Bb..bB....', '...Bb....bB...', '..BB......BB..'], skPal, 2);
+                        drawGrid('skel_1', ['....BBBBBB....', '...BbbbbbbB...', '...BbEBBbEB...', '....BbbbbB....', '.....BBBB.....', '..BBBBBBBBBB..', '..Bb.BbbB.bB..', '...BbBBBBbB...', '.....BbbB.....', '.....BbbB.....', '....Bb..bB....', '....BB..BB....'], skPal, 2);
+                        drawGrid('bone_proj', ['BB..BB', '.BBBB.', '.BBBB.', 'BB..BB'], skPal, 2);
+
+                        const fPal = { F: 0x2e7d6b, f: 0x52b788, E: 0xffcf40, R: 0xd93838 };
+                        drawGrid('fishman_0', ['....FFFF....', '...FffffF...', '..FfEfffEF..', '..FffRRffF..', '.FFffffffFF.', 'Ff.FffffF.fF', '...FffffF...', '..Ff....fF..', '.FF......FF.'], fPal, 2);
+                        drawGrid('fishman_1', ['....FFFF....', '...FffffF...', '..FfEfffEF..', '..FffRRffF..', '..FFffffFF..', '...FffffF...', '...FffffF...', '...Ff..fF...', '...FF..FF...'], fPal, 2);
+
+                        const mPal = { S: 0x45663b, s: 0x749966, E: 0xff3030, M: 0x253820 };
+                        drawGrid('medusa_0', ['..SS..SS..SS..', '.SssSSssSSssS.', 'SssssssssssssS', 'SssEEssssEEssS', 'SssssssssssssS', '.SsssMMMMsssS.', '..SssMMMMssS..', '...SSSSSSSS...'], mPal, 2);
+                        drawGrid('medusa_1', ['SS..SS..SS..SS', '.SssSSssSSssS.', 'SssssssssssssS', 'SssEEssssEEssS', 'SssssssssssssS', '.SsssMMMMsssS.', '..SssMMMMssS..', '...SSSSSSSS...'], mPal, 2);
+
+                        // Vampire Bats
+                        const batPal = { P: 0x5b21b6, p: 0x3b0764, E: 0xff3b3b };
+                        drawGrid('bat_0', ['PP..........PP', 'PPP..PPPP..PPP', '.PPPPpEEpPPPP.', '..PPPppppPPP..', '....PP..PP....'], batPal, 2);
+                        drawGrid('bat_1', ['..............', '..PP.PPPP.PP..', '.PPPPpEEpPPPP.', 'PP..PPppPP..PP', 'P............P'], batPal, 2);
+
+                        // Bloody Ghosts
+                        const ghPal = { W: 0xdbeafe, w: 0x93c5fd, E: 0xef4444 };
+                        drawGrid('ghost_0', ['...WWWWWW...', '..WwwwwwwW..', '.WwEEwwEEwW.', '.WwwwwwwwwW.', '.WwwwwwwwwW.', '..WwwwwwwW..', '..Ww.Ww.wW..', '...W..W..W..'], ghPal, 2);
+                        drawGrid('ghost_1', ['...WWWWWW...', '..WwwwwwwW..', '.WwEEwwEEwW.', '.WwwwwwwwwW.', '.WwwwwwwwwW.', '..WwwwwwwW..', '.Ww..Ww..wW.', 'W....W....W.'], ghPal, 2);
+
+                        // Crimson Werewolves
+                        const wfPal = { R: 0x991b1b, r: 0x7f1d1d, E: 0xfef08a, W: 0xf8fafc };
+                        drawGrid('wolf_0', ['RR..........', 'RrrR........', 'RRErrRRRRRR.', 'RrWWrrrrrrrr', '..RRRRRRRRrr', '..Rr..Rr..Rr', '.Rr...Rr..Rr', 'Rr........Rr'], wfPal, 2);
+                        drawGrid('wolf_1', ['RR..........', 'RrrR........', 'RRErrRRRRRR.', 'RrWWrrrrrrrr', '..RRRRRRRRrr', '...Rr.Rr.Rr.', '....Rr...Rr.', '...Rr.....Rr'], wfPal, 2);
+
+                        const dPal = { W: 0xffffff, Y: 0xfff08a, O: 0xff8c24, R: 0xd92626 };
+                        drawGrid('death_0', ['......WW......', '.....WYYW.....', '....WYYYYW....', '...WYYWWYYW...', '..WYYWWWWYYW..', '..OYYWWWWYYO..', '.ROYYWWWWYYOR.', '.ROOYYYYYYOOR.', '..ROOOOOOOOR..', '...RRRRRRRR...'], dPal, 2);
+                        drawGrid('death_1', ['.....Y..Y.....', '....YYWWYY....', '...OYYWWYYO...', '..ROYYWWYYOR..', '.RROOYYYYOORR.', '.RROOOOOOOORR.', '..RRRRRRRRRR..', '...RR....RR...'], dPal, 2);
+                        drawGrid('death_2', ['....O....O....', '...RO....OR...', '..RROO..OORR..', '...RRRRRRRR...', '....RR..RR....'], dPal, 2);
+
+                        const deathPal = { P: 0x4b2d73, p: 0x2b1845, B: 0xebe4d5, b: 0xb0a694, E: 0xff2a2a, S: 0xdbeafe, s: 0x8fa3bf, W: 0x6e4726 };
+                        drawGrid('boss_death', [
+                          '.......PPPPPP...........', '......PppppppP......SSSS', '.....PppBBBBppP...SSssss', '.....PpBEBBBEpP..Ss.....',
+                          '.....PppBBBBppP.Ss......', '....PPppppppppPPW.......', '...PppppBBBBppppW.......', '..PpppBBbbbbBBppW.......',
+                          '.PpppBbbbbbbbbBpW.......', 'PppppBbbbbbbbbBpW.......', 'PpppppppppppppppW.......', '.PppppppppppppppW.......',
+                          '..PppppppppppppPW.......', '...PppppppppppPW........', '....PppppppppPW.........', '.....Ppp..ppPW..........', '......Pp...pW...........'
+                        ], deathPal, 2);
+                        drawGrid('boss_dragon', [
+                          '....BBBB..................', '..BBbbbbBB................', '.BbEEbbEEbB...............', 'BbbbbbbbbbbB..............',
+                          'BbbRRRRRRbbB..............', '.BBbbbbbbBB...............', '...BbbbbB.................', '....BbbbbB.....BBBB.......',
+                          '.....BbbbbB..BBbbbbBB.....', '......BbbbbBBbbbbbbbbB....', '.......BbbbbbbbbbbbbbbB...', '........BbbbbB..BbbbbbbB..',
+                          '.........BbbB....BbbbbbbB.', '........BbbB......BbbbbbbB', '.......BbbB........BbbbbBB', '......BBB...........BBBB..'
+                        ], { B: 0xf2ead8, b: 0xb5aa94, E: 0xff3030, R: 0x9e2424 }, 2);
+
+                        drawGrid('heart_drop', ['.RR..RR.', 'RRRRRRRR', 'RRRRRRRR', '.RRRRRR.', '..RRRR..', '...RR...'], { R: 0xe63535 }, 2);
+                        drawGrid('chain_up', ['..GGGG..', '.GYYYYG.', 'GYWWWWYG', 'GYWWWWYG', '.GYYYYG.', '..GGGG..'], { G: 0xd4af37, Y: 0xfff08a, W: 0xffffff }, 2);
+                        drawGrid('item_water', ['...WW...', '..WCCW..', '.WCCCCW.', 'WCCCCCCW', 'WCCCCCCW', '.WCCCCW.', '..WWWW..'], { W: 0xffffff, C: 0x38bdf8 }, 2);
+                        drawGrid('holy_fire', ['...WW...', '..WCCW..', '.BCCWCB.', 'BBCCWWBB', 'BBWWWWBB', 'BBBBBBBB'], { B: 0x2563eb, C: 0x7dd3fc, W: 0xffffff }, 2);
+                        drawGrid('item_cross', ['...YY...', '...YY...', '.YYYYYY.', 'YYYYYYYY', '.YYYYYY.', '...YY...', '...YY...', '...YY...'], { Y: 0xfacc15 }, 2);
+                        drawGrid('magic_orb', ['...BBBB...', '..BWWWWB..', '.BWCCCCWB.', 'BWCCWWCCWB', 'BWCCWWCCWB', '.BWCCCCWB.', '..BWWWWB..', '...BBBB...'], { B: 0x3b82f6, C: 0x93c5fd, W: 0xffffff }, 2);
+
+                        const tPal = { Y: 0xfff3a1, O: 0xff9429, R: 0xd9381e, G: 0x6e6a75, g: 0x45424a };
+                        drawGrid('torch_0', ['....Y.....', '...YOY....', '..YOOOY...', '..ROOOR...', '...RRR....', '.GGGGGGG..', '..GgggG...', '...GgG....', '...GgG....', '..GGgGG...'], tPal, 2);
+                        drawGrid('torch_1', ['.....Y....', '....YOY...', '..YOOOY...', '..ROOOR...', '...RRR....', '.GGGGGGG..', '..GgggG...', '...GgG....', '...GgG....', '..GGgGG...'], tPal, 2);
+
+                        const vPal = { C: 0x3b4d6b, c: 0x263347, S: 0xf0c29e, H: 0x5c422c, B: 0x2b1d12 };
+                        drawGrid('villager_0', ['....HHHH....', '...HccccH...', '...CSSSSC...', '...CSKSSC...', '....CSSC....', '..CCCCCCCC..', '.CccccccccC.', '.CccccccccC.', '..CCCCCCCC..', '...CC..CC...', '..BB....BB..'], vPal, 2);
+                        drawGrid('villager_1', ['....HHHH....', '...HccccH...', '...CSSSSC...', '...CSKSSC...', '....CSSC....', '..CCCCCCCC..', '.CccccccccC.', '.CccccccccC.', '..CCCCCCCC..', '....CCCC....', '....BBBB....'], vPal, 2);
+                      }
+
+                      let toggleCurseGlobal = () => {};
+                      let triggerClearGlobal = () => {};
+                      let REPO_LIST = [];
+
+                      function buildStageSegment(scene, startX, groundY, kind, repoInfo = null) {
+                        const g = scene.add.graphics({ x: startX, y: groundY });
+                        g.setDepth(5);
+                        const windows = [];
+                        const platforms = [];
+                        const stairs = [];
+                        let isPortal = false, nextStage = null, width = 260, labelText = null;
+
+                        if (kind === 'town_inn') {
+                          g.fillStyle(0x2c2633, 1); g.fillRect(18, -158, 22, 72);
+                          g.fillStyle(0x3a322d, 1); g.fillRect(10, -118, 146, 118);
+                          g.fillStyle(0x261f24, 1); g.fillRect(4, -64, 158, 64);
+                          g.fillStyle(0x1b1521, 1); g.fillTriangle(-4, -118, 83, -172, 170, -118);
+
+                          g.fillStyle(0x6e4726, 1); g.fillRect(72, -66, 92, 8);
+                          platforms.push({ offsetX: 72, width: 92, topOffset: -66 });
+
+                          g.fillStyle(0x52495e, 1);
+                          for (let s = 0; s < 6; s++) g.fillRect(12 + s * 10, -(s + 1) * 11, 12, (s + 1) * 11);
+                          stairs.push({ offsetX: 12, width: 62, startTop: 0, endTop: -66 });
+
+                          [{ x: 96, y: -92 }, { x: 136, y: -92 }, { x: 122, y: -32 }].forEach((wc) => {
+                            g.fillStyle(0x14101a, 1); g.fillRect(wc.x - 10, wc.y - 12, 20, 24);
+                            const glow = scene.add.rectangle(startX + wc.x, groundY + wc.y, 16, 20, 0xffae34, 0.14).setDepth(6);
+                            windows.push({ rect: glow, offsetX: wc.x });
+                          });
+                        } else if (kind === 'town_chapel') {
+                          g.fillStyle(0x282330, 1); g.fillRect(24, -155, 56, 155);
+                          g.fillStyle(0x18141f, 1); g.fillTriangle(18, -155, 52, -210, 86, -155);
+                          g.fillStyle(0x8c7b61, 1); g.fillRect(50, -228, 4, 20); g.fillRect(44, -222, 16, 4);
+                          g.fillStyle(0x211c29, 1); g.fillRect(80, -96, 86, 96); g.fillTriangle(76, -96, 123, -134, 170, -96);
+                          const roseGlow = scene.add.circle(startX + 52, groundY - 126, 11, 0xd93838, 0.25).setDepth(6);
+                          windows.push({ rect: roseGlow, offsetX: 52 });
+                        } else if (kind === 'town_gate') {
+                          g.fillStyle(0x3a3445, 1); g.fillRect(20, -140, 32, 140); g.fillRect(128, -140, 32, 140);
+                          g.fillRect(14, -162, 152, 26);
+                          g.fillStyle(0x09080d, 1); g.fillRect(52, -110, 76, 110); g.fillCircle(90, -110, 38);
+                          isPortal = true; nextStage = 'outworld';
+                        } else if (kind === 'outworld_bridge') {
+                          width = 320;
+                          g.fillStyle(0x143e66, 1); g.fillRect(16, -8, 288, 24);
+                          g.fillStyle(0x60a5fa, 0.85);
+                          for (let wx = 26; wx < 286; wx += 32) g.fillRect(wx, -8, 18, 3);
+                          g.fillStyle(0xdbeafe, 0.9);
+                          for (let wx = 32; wx < 280; wx += 64) g.fillRect(wx, -8, 8, 2);
+
+                          g.fillStyle(0x474154, 1);
+                          g.fillRect(8, -28, 112, 12); g.fillRect(22, -16, 18, 24); g.fillRect(88, -16, 18, 24);
+                          g.fillStyle(0x645c75, 1);
+                          for (let rx = 14; rx <= 106; rx += 18) g.fillRect(rx, -40, 8, 12);
+                          g.fillRect(10, -42, 108, 4);
+                          platforms.push({ offsetX: 8, width: 112, topOffset: -28 });
+
+                          g.fillStyle(0x474154, 1);
+                          g.fillRect(178, -28, 132, 12); g.fillRect(194, -16, 18, 24); g.fillRect(274, -16, 18, 24);
+                          g.fillStyle(0x645c75, 1);
+                          for (let rx = 184; rx <= 296; rx += 18) g.fillRect(rx, -40, 8, 12);
+                          g.fillRect(180, -42, 128, 4);
+                          platforms.push({ offsetX: 178, width: 132, topOffset: -28 });
+                        } else if (kind === 'outworld_woods') {
+                          g.fillStyle(0x4a423b, 1);
+                          g.fillRect(28, -148, 16, 148);
+                          g.fillRect(18, -108, 12, 8); g.fillRect(8, -138, 10, 34);
+                          g.fillRect(44, -122, 16, 8); g.fillRect(58, -154, 10, 38);
+                          g.fillStyle(0x524c5c, 1);
+                          g.fillRect(92, -62, 24, 62); g.fillRect(88, -68, 32, 6);
+                          platforms.push({ offsetX: 88, width: 32, topOffset: -68 });
+                          g.fillStyle(0x3d3630, 1);
+                          g.fillRect(158, -124, 14, 124);
+                          g.fillRect(144, -92, 14, 7); g.fillRect(172, -104, 16, 7);
+                        } else if (kind === 'outworld_graveyard') {
+                          g.fillStyle(0x1b1721, 1);
+                          for (let fx = 6; fx < 210; fx += 14) { g.fillRect(fx, -24, 3, 24); g.fillTriangle(fx - 1, -24, fx + 1.5, -30, fx + 4, -24); }
+                          g.fillRect(4, -18, 206, 3);
+                          g.fillStyle(0x474152, 1); g.fillRect(44, -56, 78, 56); g.fillTriangle(38, -56, 83, -78, 128, -56);
+                          platforms.push({ offsetX: 44, width: 78, topOffset: -56 });
+                          g.fillRect(154, -54, 8, 54); g.fillRect(142, -42, 32, 8);
+                        } else if (kind === 'castle_approach') {
+                          width = 360;
+                          g.fillStyle(0x13384a, 0.95); g.fillRect(0, -6, 130, 16);
+                          g.fillStyle(0x6e4726, 1); g.fillRect(6, -16, 124, 10);
+                          g.lineStyle(2, 0x94a3b8, 1);
+                          g.lineBetween(24, -16, 130, -110); g.lineBetween(84, -16, 130, -110);
+
+                          g.fillStyle(0x282333, 1); g.fillRect(126, -210, 48, 210);
+                          g.fillStyle(0x3c354d, 1);
+                          for (let bx = 124; bx <= 166; bx += 14) g.fillRect(bx, -222, 9, 12);
+
+                          g.fillStyle(0x1f1b29, 1); g.fillRect(174, -175, 118, 175);
+                          g.fillStyle(0x2e283b, 1); g.fillRect(198, -245, 70, 70);
+                          g.fillStyle(0x14111c, 1); g.fillTriangle(192, -245, 233, -295, 274, -245);
+
+                          g.fillStyle(0x282333, 1); g.fillRect(292, -210, 48, 210);
+                          g.fillStyle(0x3c354d, 1);
+                          for (let bx = 290; bx <= 332; bx += 14) g.fillRect(bx, -222, 9, 12);
+
+                          const w1 = scene.add.rectangle(startX + 150, groundY - 165, 10, 24, 0xd92626, 0.85).setDepth(6);
+                          const w2 = scene.add.rectangle(startX + 233, groundY - 210, 14, 28, 0xff9e2c, 0.85).setDepth(6);
+                          const w3 = scene.add.rectangle(startX + 316, groundY - 165, 10, 24, 0xd92626, 0.85).setDepth(6);
+                          windows.push({ rect: w1, offsetX: 150 }, { rect: w2, offsetX: 233 }, { rect: w3, offsetX: 316 });
+
+                          g.fillStyle(0x060508, 1); g.fillRect(196, -112, 74, 112); g.fillCircle(233, -112, 37);
+                          isPortal = true; nextStage = 'castle';
+                        } else if (kind === 'castle_hall') {
+                          g.fillStyle(0x2e283b, 1); g.fillRect(14, -240, 24, 240); g.fillRect(172, -240, 24, 240);
+                          g.fillStyle(0x7a1c1c, 1); g.fillRect(92, -200, 46, 96); g.fillTriangle(92, -104, 115, -82, 138, -104);
+                          g.lineStyle(2, 0xd4af37, 1); g.strokeRect(95, -197, 40, 90);
+
+                          g.fillStyle(0x4f4663, 1);
+                          for (let s = 0; s < 8; s++) g.fillRect(26 + s * 10, -(s + 1) * 11, 12, (s + 1) * 11);
+                          stairs.push({ offsetX: 26, width: 82, startTop: 0, endTop: -88 });
+
+                          g.fillRect(106, -88, 76, 10);
+                          platforms.push({ offsetX: 106, width: 76, topOffset: -88 });
+                        } else if (kind === 'castle_exit') {
+                          g.fillStyle(0x3a324a, 1); g.fillRect(24, -150, 140, 150);
+                          g.fillStyle(0x0c0a14, 1); g.fillRect(58, -112, 72, 112); g.fillCircle(94, -112, 36);
+                          isPortal = true; nextStage = 'town';
+                        }
+
+                        if (repoInfo) {
+                          const signX = Math.floor(width * 0.45);
+                          const signY = groundY - 46;
+                          g.fillStyle(0x4a2f1d, 1);
+                          g.fillRect(signX - 2, -46, 4, 46);
+                          const badgeColor = repoInfo.dirty ? '#ff6b6b' : (repoInfo.zone === 'outworld' ? '#93c5fd' : '#f5d77f');
+                          labelText = scene.add.text(startX + signX, signY - 8, `${repoInfo.name}\n[${repoInfo.branch}]`, {
+                            fontFamily: '"Courier New", monospace',
+                            fontSize: '10px',
+                            fontStyle: 'bold',
+                            color: badgeColor,
+                            backgroundColor: '#0c0a14',
+                            padding: { x: 4, y: 2 },
+                            align: 'center'
+                          }).setOrigin(0.5, 1).setDepth(14);
+                        }
+
+                        return {
+                          gfx: g, windows, platforms, stairs, width, kind,
+                          isPortal, nextStage, triggered: false,
+                          repoInfo, labelText, signOffsetX: Math.floor(width * 0.45), announced: false
+                        };
+                      }
+
+                      class CodeQuestScene extends Phaser.Scene {
+                        constructor() { super('CodeQuest'); }
+                        create() {
+                          buildPixelTextures(this);
+                          const W = this.scale.width, H = this.scale.height;
+                          const groundY = Math.floor(H * 0.84);
+                          this.groundY = groundY;
+
+                          this.anims.create({ key: 'hero_walk', frames: [{ key: 'hunter_0' }, { key: 'hunter_1' }], frameRate: 6, repeat: -1 });
+                          this.anims.create({ key: 'villager_walk', frames: [{ key: 'villager_0' }, { key: 'villager_1' }], frameRate: 4, repeat: -1 });
+                          this.anims.create({ key: 'zombie_walk', frames: [{ key: 'zombie_0' }, { key: 'zombie_1' }], frameRate: 4, repeat: -1 });
+                          this.anims.create({ key: 'skel_walk', frames: [{ key: 'skel_0' }, { key: 'skel_1' }], frameRate: 5, repeat: -1 });
+                          this.anims.create({ key: 'fish_leap', frames: [{ key: 'fishman_0' }, { key: 'fishman_1' }], frameRate: 5, repeat: -1 });
+                          this.anims.create({ key: 'medusa_fly', frames: [{ key: 'medusa_0' }, { key: 'medusa_1' }], frameRate: 6, repeat: -1 });
+                          this.anims.create({ key: 'bat_flap', frames: [{ key: 'bat_0' }, { key: 'bat_1' }], frameRate: 8, repeat: -1 });
+                          this.anims.create({ key: 'ghost_float', frames: [{ key: 'ghost_0' }, { key: 'ghost_1' }], frameRate: 5, repeat: -1 });
+                          this.anims.create({ key: 'wolf_run', frames: [{ key: 'wolf_0' }, { key: 'wolf_1' }], frameRate: 8, repeat: -1 });
+                          this.anims.create({ key: 'torch_burn', frames: [{ key: 'torch_0' }, { key: 'torch_1' }], frameRate: 8, repeat: -1 });
+                          this.anims.create({ key: 'enemy_burn', frames: [{ key: 'death_0' }, { key: 'death_1' }, { key: 'death_2' }], frameRate: 10, repeat: 0 });
+
+                          this.isNight = false;
+                          this.hearts = 6;
+                          this.hasShield = false;
+                          this.whipLevel = 0;
+                          this.subWeapon = 'water';
+                          this.manualTimer = 0;
+                          this.stageName = 'town';
+                          this.stageStep = 0;
+                          this.repoCursor = 0;
+                          this.activeRepo = null;
+                          this.repoEnemyQueue = [];
+                          this.hearts = 6;
+                          this.purifiedRepos = new Set();
+                          this.questBeaten = false;
+                          this.ngPlusLevel = 0;
+
+                            const ngBtn = document.getElementById('ng-plus-btn');
+                            if (ngBtn) {
+                              ngBtn.addEventListener('click', (e) => {
+                                e.stopPropagation();
+                                this.startNewGamePlus();
+                              });
+                            }
+
+                          this.updateProgressHud = () => {
+                            const total = REPO_LIST.length;
+                            const el = document.getElementById('hud-progress');
+                            if (el) {
+                              el.textContent = total > 0
+                                ? `REPOS PURIFIED: ${this.purifiedRepos.size} / ${total}`
+                                : 'FREE ROAM MODE';
+                            }
+                          };
+                          this.updateProgressHud();
+
+                          this.skyRect = this.add.rectangle(W / 2, H / 2, W, H, 0x3b1d14).setDepth(0);
+                          this.stars = Array.from({ length: 45 }, () => this.add.rectangle(Math.random() * W, Math.random() * (groundY - 120), 2, 2, 0xf8f4e8, 0.08).setDepth(1));
+                          this.moon = this.add.circle(W * 0.82, H * 0.19, 34, 0xf5d78c, 0.85).setDepth(1);
+
+                          this.farLayer = this.add.graphics().setDepth(2);
+                          this.farLayer.fillStyle(0x1b121c, 0.92);
+                          for (let mx = -100; mx < W + 600; mx += 380) {
+                            this.farLayer.fillTriangle(mx, groundY, mx + 160, groundY - 210, mx + 340, groundY);
+                          }
+
+                          this.midLayer = this.add.graphics().setDepth(3);
+                          this.midLayer.fillStyle(0x140f19, 0.95);
+                          for (let hx = -80; hx < W + 500; hx += 280) {
+                            this.midLayer.fillCircle(hx + 140, groundY + 45, 165);
+                          }
+
+                          this.castleWall = this.add.graphics().setDepth(2).setVisible(false);
+                          this.castleWall.fillStyle(0x191524, 1); this.castleWall.fillRect(0, 0, W, groundY);
+                          this.castleWall.fillStyle(0x231d33, 1);
+                          for (let by = 16; by < groundY; by += 32) {
+                            const off = (by / 32) % 2 === 0 ? 0 : 28;
+                            for (let bx = -28; bx < W; bx += 56) this.castleWall.fillRect(bx + off + 2, by, 52, 28);
+                          }
+
+                          this.segments = [];
+                          this.torches = [];
+                          let curX = 20;
+                          for (let i = 0; i < Math.ceil(W / 240) + 3; i++) {
+                            const spec = this.pickNextSpec();
+                            const seg = buildStageSegment(this, curX, groundY, spec.kind, spec.repo);
+                            this.segments.push(seg);
+                            const torch = this.add.sprite(curX + seg.width - 25, groundY - 14, 'torch_0').setScale(1.4).setDepth(12);
+                            torch.play('torch_burn');
+                            this.torches.push(torch);
+                            curX += seg.width;
+                          }
+
+                          const ground = this.add.graphics().setDepth(10);
+                          ground.fillStyle(0x1c1622, 1); ground.fillRect(0, groundY, W, H - groundY);
+                          ground.fillStyle(0x4f4359, 1);
+                          for (let gx = 0; gx < W; gx += 32) ground.fillRect(gx + 1, groundY + 2, 30, 9);
+
+                          this.villagers = [0, 1].map((v) => {
+                            const vil = this.add.sprite(W * (0.45 + v * 0.32), groundY - 11, 'villager_0').setScale(1.3).setDepth(15);
+                            vil.play('villager_walk'); vil.dir = v % 2 === 0 ? -1 : 1; vil.setFlipX(vil.dir < 0);
+                            return vil;
+                          });
+
+                          this.hero = this.add.sprite(W * 0.24, groundY - 18, 'hunter_0').setScale(1.35).setDepth(20);
+                          this.hero.play('hero_walk');
+                          this.heroVy = 0;
+                          this.onGround = true;
+
+                          this.shieldSprite = this.add.sprite(this.hero.x + 12, this.hero.y, 'item_shield').setScale(1.15).setDepth(21).setVisible(false);
+                          this.whip = this.add.sprite(this.hero.x + 48, this.hero.y, 'whip_0').setScale(1.35).setDepth(21).setVisible(false);
+                          this.whipTimer = 0;
+
+                          this.enemies = [];
+                          this.enemyProjectiles = [];
+                          this.subProjectiles = [];
+                          this.fires = [];
+                          this.boss = null;
+                          this.drops = [];
+
+                          this.cursors = this.input.keyboard.createCursorKeys();
+                          this.attackKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.Z);
+                          this.subKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.X);
+                          this.spaceKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
+
+                          document.getElementById('hud-sub').addEventListener('dblclick', (e) => {
+                            e.stopPropagation();
+                            this.useSubWeapon();
+                          });
+
+                          this.input.mouse.disableContextMenu();
+                          this.input.on('pointerdown', (ptr) => {
+                            if (document.activeElement === document.getElementById('password-input')) {
+                              document.getElementById('password-input').blur();
+                            }
+                            this.activateManual();
+                            if (ptr.rightButtonDown()) { this.useSubWeapon(); return; }
+                            this.swingWhip();
+                          });
+
+                          const banner = document.getElementById('curse-banner');
+                          const bannerText = document.getElementById('curse-text');
+                          this.showBanner = (msg) => {
+                            bannerText.textContent = msg; banner.classList.add('is-shown');
+                            setTimeout(() => banner.classList.remove('is-shown'), 3200);
+                          };
+
+                          this.setNightMode = (night) => {
+                            this.isNight = night;
+                            document.getElementById('cycle-toggle').textContent = night ? '☀' : '☾';
+                            this.skyRect.setFillStyle(night ? 0x090b1a : (this.stageName === 'outworld' ? 0x262136 : 0x3b1d14));
+                            this.moon.setFillStyle(night ? 0xdbeafe : 0xf5d78c, night ? 0.95 : 0.75);
+                            this.stars.forEach((s) => s.setAlpha(night ? 0.75 : 0.08));
+                            this.segments.forEach((seg) => seg.windows.forEach((w) => w.rect.setAlpha(night ? 0.88 : 0.14)));
+                            this.villagers.forEach((v) => v.setVisible(!night && this.stageName === 'town'));
+                            this.showBanner(night ? 'WHAT A HORRIBLE NIGHT TO HAVE A CURSE.' : 'THE MORNING SUN HAS VANQUISHED THE HORRIBLE NIGHT.');
+                            ChiptuneAudio.playCurseChime(night);
+                          };
+                          toggleCurseGlobal = () => this.setNightMode(!this.isNight);
+                          document.getElementById('cycle-toggle').addEventListener('click', toggleCurseGlobal);
+
+                          this.time.addEvent({ delay: 34000, loop: true, callback: () => this.setNightMode(!this.isNight) });
+
+                          this.time.addEvent({
+                            delay: 1350, loop: true,
+                            callback: () => {
+                              if (this.enemies.length >= 7) return;
+                              const repo = this.activeRepo;
+                              let kind = 'zombie', label = '';
+                              const r = Math.random();
+
+                              if (this.repoEnemyQueue.length > 0) {
+                                const queued = this.repoEnemyQueue.shift();
+                                kind = queued.kind;
+                                label = queued.label;
+                              } else if (repo) {
+                                if ((repo.aheadCount || 0) > 0 && r < 0.35) {
+                                  kind = r < 0.18 ? 'bat' : 'medusa';
+                                  label = `${repo.name}: ${repo.aheadCount} UNPUSHED`;
+                                } else if ((repo.dirtyCount || 0) > 0 && r < 0.75) {
+                                  kind = r < 0.42 ? 'skeleton' : 'ghost';
+                                  label = `${repo.name}: ${repo.dirtyCount} DIRTY`;
+                                } else if (repo.zone === 'outworld') {
+                                  kind = r < 0.5 ? 'fishman' : 'wolf';
+                                  label = `${repo.name}: STALE`;
+                                } else {
+                                  kind = r < 0.45 ? 'bat' : 'zombie';
+                                  label = `${repo.name}`;
+                                }
+                              } else {
+                                if (r > 0.82) kind = 'bat';
+                                else if (r > 0.66) kind = 'ghost';
+                                else if (r > 0.50) kind = 'wolf';
+                                else if (r > 0.34) kind = 'medusa';
+                                else if (r > 0.16) kind = 'skeleton';
+                                else if (this.stageName === 'outworld') kind = 'fishman';
+                              }
+
+                              let tex = 'zombie_0', anim = 'zombie_walk', ey = groundY - 14, vy = 0;
+                              if (kind === 'bat') { tex = 'bat_0'; anim = 'bat_flap'; ey = groundY - 64 - Math.random() * 50; }
+                              else if (kind === 'ghost') { tex = 'ghost_0'; anim = 'ghost_float'; ey = groundY - 40 - Math.random() * 45; }
+                              else if (kind === 'wolf') { tex = 'wolf_0'; anim = 'wolf_run'; ey = groundY - 8; }
+                              else if (kind === 'medusa') { tex = 'medusa_0'; anim = 'medusa_fly'; ey = groundY - 76 - Math.random() * 50; }
+                              else if (kind === 'skeleton') { tex = 'skel_0'; anim = 'skel_walk'; ey = groundY - 12; }
+                              else if (kind === 'fishman') { tex = 'fishman_0'; anim = 'fish_leap'; ey = groundY + 12; vy = -460; }
+
+                              const enemy = this.add.sprite(W + 25, ey, tex).setScale(1.4).setDepth(18);
+                              enemy.play(anim);
+                              enemy.kind = kind; enemy.baseY = ey; enemy.vy = vy; enemy.phase = Math.random() * 6; enemy.shootTimer = 1700;
+                              if (label) {
+                                enemy.tagText = this.add.text(enemy.x, enemy.y - 24, label, {
+                                  fontFamily: '"Courier New", monospace', fontSize: '9px', fontStyle: 'bold',
+                                  color: '#ff9e9e', backgroundColor: '#0c0a14', padding: { x: 3, y: 1 }
+                                }).setOrigin(0.5, 1).setDepth(19);
+                              }
+                              this.enemies.push(enemy);
+                            }
+                          });
+
+                          triggerClearGlobal = () => {
+                            this.enemies.forEach((e) => {
+                              this.spawnDeathFlame(e.x, e.y);
+                              if (e.tagText) e.tagText.destroy();
+                              e.destroy();
+                            });
+                            this.enemies = [];
+                            if (this.boss) {
+                              this.spawnDeathFlame(this.boss.x, this.boss.y);
+                              if (this.boss.tagText) this.boss.tagText.destroy();
+                              this.boss.destroy();
+                              this.boss = null;
+                            }
+                          };
+                        }
+
+                        spawnDeathFlame(x, y) {
+                          const fl = this.add.sprite(x, y, 'death_0').setScale(1.6).setDepth(22);
+                          fl.play('enemy_burn');
+                          fl.once('animationcomplete', () => fl.destroy());
+                        }
+
+                        pickNextSpec() {
+                          if (REPO_LIST.length > 0) {
+                            const repo = REPO_LIST[this.repoCursor % REPO_LIST.length];
+                            this.repoCursor++;
+                            let kind = 'town_inn';
+                            if (repo.zone === 'castle') kind = 'castle_hall';
+                            else if (repo.zone === 'outworld') kind = this.repoCursor % 2 === 0 ? 'outworld_bridge' : 'outworld_woods';
+                            else kind = this.repoCursor % 2 === 0 ? 'town_inn' : 'town_chapel';
+                            return { kind, repo };
+                          }
+
+                          this.stageStep++;
+                          if (this.stageName === 'town') {
+                            if (this.stageStep >= 4) { this.stageStep = 0; return { kind: 'town_gate', repo: null }; }
+                            return { kind: this.stageStep % 2 === 1 ? 'town_inn' : 'town_chapel', repo: null };
+                          }
+                          if (this.stageName === 'outworld') {
+                            if (this.stageStep >= 5) { this.stageStep = 0; return { kind: 'castle_approach', repo: null }; }
+                            const pool = ['outworld_woods', 'outworld_bridge', 'outworld_graveyard'];
+                            return { kind: pool[this.stageStep % pool.length], repo: null };
+                          }
+                          if (this.stageStep >= 5) { this.stageStep = 0; return { kind: 'castle_exit', repo: null }; }
+                          return { kind: 'castle_hall', repo: null };
+                        }
+
+                        startNewGamePlus() {
+                          fetch('{{CS_STATIC_BASE}}/src/browser/media/repos.json', { cache: 'no-store' })
+                            .then((res) => (res.ok ? res.json() : null))
+                            .then((data) => {
+                              if (data && Array.isArray(data.repos)) REPO_LIST = data.repos;
+                            })
+                            .catch(() => {})
+                            .finally(() => {
+                              this.ngPlusLevel += 1;
+                              this.purifiedRepos.clear();
+                              this.questBeaten = false;
+                              this.repoCursor = 0;
+                              this.repoEnemyQueue = [];
+                              this.updateHearts(6);
+                              this.updateProgressHud();
+
+                              const ngBtn = document.getElementById('ng-plus-btn');
+                              if (ngBtn) ngBtn.classList.remove('is-visible');
+
+                              this.segments.forEach((s) => { s.announced = false; });
+                              document.getElementById('hud-zone-label').textContent = `— NEW GAME+ ${this.ngPlusLevel} —`;
+                              this.showBanner(`NEW GAME+ ${this.ngPlusLevel}! REPOS RESCANNED!`);
+                              ChiptuneAudio.playCurseChime(true);
+                            });
+                        }
+
+
+
+                        enterStage(newStage, customBanner = null, repoObj = null) {
+                          if (repoObj) this.activeRepo = repoObj;
+                          if (this.stageName === newStage && !customBanner) return;
+                          const changed = this.stageName !== newStage;
+                          this.stageName = newStage;
+                          const baseHp = (repoObj && repoObj.boss && repoObj.boss.hp) || 6;
+                          const scaledHp = baseHp + (this.ngPlusLevel * 3);
+
+                          if (changed) ChiptuneAudio.playDoor();
+
+                                    const needsBoss = repoObj && !this.purifiedRepos.has(repoObj.name);
+                          if ((newStage === 'castle' || needsBoss) && !this.boss && !this.questBeaten) {
+                            const bossSpec = (repoObj && repoObj.boss) || {
+                              kind: Math.random() > 0.45 ? 'death' : 'dragon',
+                              label: repoObj ? `BOSS: ${repoObj.name.toUpperCase()}` : 'CASTLE GUARDIAN',
+                              hp: 6
+                            };
+                            const b = this.add.sprite(this.scale.width - 85, this.groundY - 95, bossSpec.kind === 'death' ? 'boss_death' : 'boss_dragon').setScale(1.85).setDepth(19);
+                            b.kind = bossSpec.kind;
+                            b.hp = scaledHp;
+                            b.hitCooldown = 0;
+                            b.phase = 0;
+                            b.repoName = repoObj ? repoObj.name : null;
+                            b.tagText = this.add.text(b.x, b.y - 46, `${bossSpec.label} [HP:${b.hp}]`, {
+                              fontFamily: '"Courier New", monospace', fontSize: '10px', fontStyle: 'bold',
+                              color: '#ff6b6b', backgroundColor: '#0c0a14', padding: { x: 4, y: 2 }
+                            }).setOrigin(0.5, 1).setDepth(20);
+                            this.boss = b;
+                            ChiptuneAudio.playBossRoar();
+                          }
+
+                          const isCastle = newStage === 'castle';
+                          this.castleWall.setVisible(isCastle);
+                          this.farLayer.setVisible(!isCastle);
+                          this.midLayer.setVisible(!isCastle);
+                          this.moon.setVisible(!isCastle);
+                          this.villagers.forEach((v) => v.setVisible(!this.isNight && newStage === 'town'));
+
+                          if (!this.isNight) {
+                            this.skyRect.setFillStyle(newStage === 'outworld' ? 0x262136 : 0x3b1d14);
+                          }
+
+                          if (customBanner) {
+                            this.showBanner(customBanner);
+                          } else if (changed) {
+                            if (newStage === 'outworld') this.showBanner('ENTERING BELASCO MARSH & RIVER BRIDGE...');
+                            else if (newStage === 'castle') this.showBanner("ENTERED DRACULA'S CASTLE!");
+                            else this.showBanner('ARRIVED AT TOWN OF ALDJIBA.');
+                          }
+
+                          if (newStage === 'castle' && !this.boss) {
+                            const isDeath = Math.random() > 0.45;
+                            const b = this.add.sprite(this.scale.width - 85, this.groundY - 95, isDeath ? 'boss_death' : 'boss_dragon').setScale(1.85).setDepth(19);
+                            b.kind = isDeath ? 'death' : 'dragon'; b.hp = 6; b.hitCooldown = 0; b.phase = 0;
+                            if (repoObj) {
+                              b.tagText = this.add.text(b.x, b.y - 46, `BOSS: ${repoObj.name.toUpperCase()}`, {
+                                fontFamily: '"Courier New", monospace', fontSize: '10px', fontStyle: 'bold',
+                                color: '#ff6b6b', backgroundColor: '#0c0a14', padding: { x: 4, y: 2 }
+                              }).setOrigin(0.5, 1).setDepth(20);
+                            }
+                            this.boss = b;
+                            ChiptuneAudio.playBossRoar();
+                          }
+                        }
+
+                        activateManual() {
+                          this.manualTimer = 6000;
+                          document.getElementById('hud-mode').textContent = 'MANUAL';
+                        }
+
+                        jumpHero() {
+                          if (!this.onGround) return;
+                          this.heroVy = -455; this.onGround = false; ChiptuneAudio.playJump();
+                        }
+
+                        swingWhip() {
+                          if (this.whipTimer > 0) return;
+                          this.whipTimer = 190;
+                          this.hero.stop();
+                          this.hero.setTexture('hunter_atk');
+                          this.whip.setTexture('whip_' + this.whipLevel);
+                          this.whip.setVisible(true);
+                          ChiptuneAudio.playWhip();
+                        }
+
+                        useSubWeapon() {
+                          if (this.subWeapon === 'cross') {
+                            ChiptuneAudio.playCross();
+                            const flash = document.getElementById('flash-overlay');
+                            flash.style.opacity = '0.85';
+                            setTimeout(() => { flash.style.opacity = '0'; }, 160);
+                            this.enemies.forEach((e) => {
+                              this.spawnDeathFlame(e.x, e.y);
+                              if (e.tagText) e.tagText.destroy();
+                              e.destroy();
+                            });
+                            this.enemies = [];
+                            this.enemyProjectiles.forEach((p) => p.destroy());
+                            this.enemyProjectiles = [];
+                            if (this.boss) { this.boss.hp -= 2; this.spawnDeathFlame(this.boss.x, this.boss.y); }
+                            this.subWeapon = 'water';
+                            document.getElementById('hud-sub').textContent = 'WATER';
+                            this.showBanner('THE SACRED CROSS VANQUISHES THE DARKNESS!');
+                          } else {
+                            if (this.subProjectiles.length >= 2) return;
+                            const dir = this.hero.flipX ? -1 : 1;
+                            const vial = this.add.sprite(this.hero.x + dir * 16, this.hero.y - 8, 'item_water').setScale(1.4).setDepth(20);
+                            vial.vx = dir * 190; vial.vy = -210;
+                            this.subProjectiles.push(vial);
+                            ChiptuneAudio.playWhip();
+                          }
+                        }
+
+                        upgradeWhip() {
+                          this.whipLevel = Math.min(2, this.whipLevel + 1);
+                          const names = ['LEATHER', 'CHAIN', 'FLAME'];
+                          document.getElementById('hud-whip').textContent = names[this.whipLevel];
+                          ChiptuneAudio.playUpgrade();
+                          this.showBanner(this.whipLevel === 1 ? 'MORNING STAR CHAIN ACQUIRED!' : 'FLAME WHIP UNLEASHED!');
+                        }
+
+                        equipShield(active) {
+                          this.hasShield = active;
+                          this.shieldSprite.setVisible(active);
+                          document.getElementById('hud-shield').textContent = active ? '[SHIELD]' : '';
+                        }
+
+                        damageHero() {
+                          if (this.hasShield) {
+                            this.equipShield(false);
+                            ChiptuneAudio.playBlock();
+                            this.showBanner('SACRED SHIELD BLOCKED THE ATTACK!');
+                            return;
+                          }
+                          ChiptuneAudio.playHit();
+                          this.updateHearts(-1);
+                        }
+
+                        updateHearts(delta) {
+                          this.hearts = Phaser.Math.Clamp(this.hearts + delta, 1, 6);
+                          document.getElementById('hud-hearts').textContent = '♥'.repeat(this.hearts) + '♡'.repeat(6 - this.hearts);
+                        }
+
+                        update(time, delta) {
+                          const dt = delta / 1000, W = this.scale.width;
+                          const isTyping = document.activeElement === document.getElementById('password-input');
+                          const scrollSpd = (this.boss ? 16 : (this.isNight ? 68 : 50)) * dt;
+
+                          this.farLayer.x -= scrollSpd * 0.12; if (this.farLayer.x < -380) this.farLayer.x += 380;
+                          this.midLayer.x -= scrollSpd * 0.32; if (this.midLayer.x < -280) this.midLayer.x += 280;
+
+                          let maxRight = 0;
+                          this.segments.forEach((s) => {
+                            s.gfx.x -= scrollSpd;
+                            if (s.gfx.x + s.width > maxRight) maxRight = s.gfx.x + s.width;
+                            if (s.labelText) s.labelText.x = s.gfx.x + s.signOffsetX;
+
+                            if (s.repoInfo && !s.announced && s.gfx.x + s.signOffsetX <= this.hero.x) {
+                              s.announced = true;
+                              const isCleared = this.purifiedRepos.has(s.repoInfo.name);
+                              const statusNote = isCleared ? ' [PURIFIED]' : ' [GUARDIAN AHEAD!]';
+                              document.getElementById('hud-zone-label').textContent = `— STAGE ${s.repoInfo.stage || ''}: ${s.repoInfo.name.toUpperCase()} —`;
+                              if (!isCleared && Array.isArray(s.repoInfo.enemies)) {
+                                this.repoEnemyQueue.push(...s.repoInfo.enemies);
+                              }
+                              this.enterStage(
+                                s.repoInfo.zone,
+                                `REPO: ${s.repoInfo.name.toUpperCase()} (${s.repoInfo.branch})${statusNote}`,
+                                s.repoInfo
+                              );
+                            }
+
+
+                            const portalTriggerX = s.nextStage === 'castle' ? s.gfx.x + 233 : s.gfx.x + 90;
+                            if (s.isPortal && !s.triggered && portalTriggerX <= this.hero.x) {
+                              s.triggered = true;
+                              this.enterStage(s.nextStage);
+                            }
+                          });
+                          this.segments.forEach((s) => {
+                            if (s.gfx.x < -s.width) {
+                              s.gfx.destroy();
+                              s.windows.forEach((w) => w.rect.destroy());
+                              if (s.labelText) s.labelText.destroy();
+                              const spec = this.pickNextSpec();
+                              Object.assign(s, buildStageSegment(this, maxRight, this.groundY, spec.kind, spec.repo));
+                              maxRight += s.width;
+                            }
+                            s.windows.forEach((w) => { w.rect.x = s.gfx.x + w.offsetX; });
+                          });
+
+                          this.torches.forEach((t) => {
+                            t.x -= scrollSpd;
+                            if (t.x < -40) { t.x = W + 80; t.setVisible(true); }
+                            if (t.visible && this.whip.visible && Math.abs(t.x - this.whip.x) < 42 && Math.abs(t.y - this.whip.y) < 34) {
+                              t.setVisible(false);
+                              this.spawnDeathFlame(t.x, t.y);
+                              ChiptuneAudio.playHit();
+                              const r = Math.random();
+                              let key = 'heart_drop', kind = 'heart';
+                              if (r < 0.24 && this.whipLevel < 2) { key = 'chain_up'; kind = 'chain'; }
+                              else if (r < 0.44 && !this.hasShield) { key = 'item_shield'; kind = 'shield'; }
+                              else if (r < 0.60) { key = 'item_cross'; kind = 'cross'; }
+                              else if (r < 0.74) { key = 'item_water'; kind = 'water'; }
+                              const drop = this.add.sprite(t.x, t.y - 6, key).setScale(1.45).setDepth(17);
+                              drop.kind = kind;
+                              this.drops.push(drop);
+                            }
+                          });
+
+                          this.villagers.forEach((v) => {
+                            if (!v.visible) return;
+                            v.x += (v.dir * 26 - scrollSpd * 0.4) * dt;
+                            if (v.x < 30) { v.dir = 1; v.setFlipX(false); }
+                            if (v.x > W - 30) { v.dir = -1; v.setFlipX(true); }
+                          });
+
+                          if (!isTyping && (this.cursors.left.isDown || this.cursors.right.isDown || this.spaceKey.isDown || this.attackKey.isDown || this.subKey.isDown)) {
+                            this.activateManual();
+                          }
+
+                          if (this.manualTimer > 0 && !isTyping) {
+                            this.manualTimer -= delta;
+                            if (this.manualTimer <= 0) document.getElementById('hud-mode').textContent = 'AUTO';
+                            if (this.cursors.left.isDown) { this.hero.x = Math.max(40, this.hero.x - 175 * dt); this.hero.setFlipX(true); }
+                            if (this.cursors.right.isDown) { this.hero.x = Math.min(W - 40, this.hero.x + 175 * dt); this.hero.setFlipX(false); }
+                            if (this.cursors.up.isDown || this.spaceKey.isDown) this.jumpHero();
+                            if (Phaser.Input.Keyboard.JustDown(this.attackKey)) this.swingWhip();
+                            if (Phaser.Input.Keyboard.JustDown(this.subKey)) this.useSubWeapon();
+                          } else {
+                            this.hero.setFlipX(false);
+                            const targetX = this.boss ? Math.max(90, this.boss.x - 105) : W * 0.24 + Math.sin(time * 0.0012) * 32;
+                            this.hero.x += (targetX - this.hero.x) * 1.8 * dt;
+
+                            this.segments.forEach((s) => {
+                              if (s.kind === 'outworld_bridge') {
+                                const gapLeft = s.gfx.x + 115;
+                                if (this.hero.x >= gapLeft - 14 && this.hero.x <= gapLeft + 22) this.jumpHero();
+                              }
+                            });
+
+                            this.enemies.forEach((e) => {
+                              const dx = e.x - this.hero.x;
+                              if (dx > 0 && dx < 105) this.swingWhip();
+                              if (dx > 110 && dx < 170 && Math.random() < 0.015) this.useSubWeapon();
+                            });
+                            this.torches.forEach((t) => { if (t.visible && t.x - this.hero.x > 0 && t.x - this.hero.x < 92) this.swingWhip(); });
+                            if (this.boss && Math.abs(this.boss.x - this.hero.x) < 135) {
+                              this.swingWhip();
+                              if (Math.random() < 0.03) this.useSubWeapon();
+                            }
+                          }
+
+                          const prevBottom = this.hero.y + 18;
+                          this.heroVy += 1020 * dt;
+                          this.hero.y += this.heroVy * dt;
+                          const newBottom = this.hero.y + 18;
+                          this.onGround = false;
+
+                          if (this.heroVy >= 0) {
+                            this.segments.forEach((s) => {
+                              s.stairs.forEach((st) => {
+                                const sLeft = s.gfx.x + st.offsetX;
+                                if (this.hero.x >= sLeft - 6 && this.hero.x <= sLeft + st.width + 6) {
+                                  const t = Phaser.Math.Clamp((this.hero.x - sLeft) / st.width, 0, 1);
+                                  const stairTop = this.groundY + Phaser.Math.Linear(st.startTop, st.endTop, t);
+                                  if (prevBottom <= stairTop + 26 && newBottom >= stairTop - 10) {
+                                    this.hero.y = stairTop - 18; this.heroVy = 0; this.onGround = true;
+                                  }
+                                }
+                              });
+                              s.platforms.forEach((p) => {
+                                const pLeft = s.gfx.x + p.offsetX, pTop = this.groundY + p.topOffset;
+                                if (this.hero.x >= pLeft && this.hero.x <= pLeft + p.width && prevBottom <= pTop + 8 && newBottom >= pTop) {
+                                  this.hero.y = pTop - 18; this.heroVy = 0; this.onGround = true;
+                                }
+                              });
+                            });
+                          }
+
+                          if (this.hero.y >= this.groundY - 18) { this.hero.y = this.groundY - 18; this.heroVy = 0; this.onGround = true; }
+
+                          if (this.hasShield) {
+                            const dir = this.hero.flipX ? -1 : 1;
+                            this.shieldSprite.x = this.hero.x + dir * 11;
+                            this.shieldSprite.y = this.hero.y + 1;
+                          }
+
+                          const whipReach = 44 + this.whipLevel * 10;
+                          if (this.whipTimer > 0) {
+                            this.whipTimer -= delta;
+                            const dir = this.hero.flipX ? -1 : 1;
+                            this.whip.setFlipX(this.hero.flipX);
+                            this.whip.x = this.hero.x + dir * whipReach;
+                            this.whip.y = this.hero.y - 3;
+                            if (this.whipTimer <= 0) { this.whip.setVisible(false); this.hero.play('hero_walk'); }
+                          }
+
+                          for (let i = this.subProjectiles.length - 1; i >= 0; i--) {
+                            const sp = this.subProjectiles[i];
+                            sp.vy += 680 * dt; sp.x += sp.vx * dt; sp.y += sp.vy * dt; sp.rotation += 8 * dt;
+                            if (sp.y >= this.groundY - 8) {
+                              ChiptuneAudio.playFire();
+                              const fire = this.add.sprite(sp.x, this.groundY - 12, 'holy_fire').setScale(1.6).setDepth(19);
+                              fire.life = 1800;
+                              this.fires.push(fire);
+                              sp.destroy(); this.subProjectiles.splice(i, 1);
+                            }
+                          }
+                          for (let i = this.fires.length - 1; i >= 0; i--) {
+                            const f = this.fires[i];
+                            f.life -= delta; f.setFlipX(Math.floor(time / 90) % 2 === 0);
+                            if (f.life <= 0) { f.destroy(); this.fires.splice(i, 1); }
+                          }
+
+                          if (this.boss) {
+                            this.boss.phase += dt * 2.2;
+                            if (this.boss.hitCooldown > 0) this.boss.hitCooldown -= delta;
+                            const hoverX = W * 0.68 + Math.cos(this.boss.phase * 0.8) * 110;
+                            const hoverY = this.groundY - (this.boss.kind === 'death' ? 95 : 65) + Math.sin(this.boss.phase * 1.6) * 48;
+                            this.boss.x += (hoverX - this.boss.x) * 2.5 * dt;
+                            this.boss.y += (hoverY - this.boss.y) * 2.5 * dt;
+                            if (this.boss.tagText) {
+                              this.boss.tagText.x = this.boss.x;
+                              this.boss.tagText.y = this.boss.y - 46;
+                              this.boss.tagText.setText(`${this.boss.tagText.text.split(' [HP:')[0]} [HP:${Math.max(0, this.boss.hp)}]`);
+                            }
+                            const hitBoss = this.whip.visible && this.boss.hitCooldown <= 0 && Math.abs(this.boss.x - this.whip.x) < (48 + this.whipLevel * 10) && Math.abs(this.boss.y - this.whip.y) < 48;
+                            if (hitBoss) {
+                              this.boss.hitCooldown = 340;
+                              this.boss.hp -= (1 + Math.floor(this.whipLevel * 0.6));
+                              this.spawnDeathFlame(this.boss.x, this.boss.y);
+                              ChiptuneAudio.playHit();
+                              this.tweens.add({ targets: this.boss, alpha: 0.25, duration: 80, yoyo: true, repeat: 1 });
+                            }
+                            if (this.boss && this.boss.hp <= 0) {
+                              const clearedRepo = this.boss.repoName;
+                              this.spawnDeathFlame(this.boss.x - 16, this.boss.y);
+                              this.spawnDeathFlame(this.boss.x + 16, this.boss.y);
+                              const orb = this.add.sprite(this.boss.x, this.boss.y, 'magic_orb').setScale(1.6).setDepth(17);
+                              orb.kind = 'orb';
+                              this.drops.push(orb);
+                              if (this.boss.tagText) this.boss.tagText.destroy();
+                              this.boss.destroy();
+                              this.boss = null;
+
+                              if (clearedRepo) {
+                                this.purifiedRepos.add(clearedRepo);
+                                this.updateProgressHud();
+                              }
+
+                            if (REPO_LIST.length > 0 && this.purifiedRepos.size >= REPO_LIST.length && !this.questBeaten) {
+                              this.questBeaten = true;
+                              ChiptuneAudio.playStageClear();
+                              this.updateHearts(6);
+                              triggerClearGlobal();
+                              document.getElementById('hud-zone-label').textContent = `★ NG+${this.ngPlusLevel} COMPLETE — VICTORY! ★`;
+                              this.showBanner('QUEST COMPLETE! ALL REPOSITORIES PURIFIED!');
+                              const ngBtn = document.getElementById('ng-plus-btn');
+                              if (ngBtn) ngBtn.classList.add('is-visible');
+                              setMinimized(false);
+                            }
+
+                            }
+
+                          }
+
+                          for (let i = this.enemies.length - 1; i >= 0; i--) {
+                            const e = this.enemies[i];
+                            const ngMult = 1 + (this.ngPlusLevel * 0.15);
+                            const nightMult = this.isNight ? 1.25 : 1;
+                            if (e.kind === 'fishman') {
+                              e.x -= 95 * dt; e.vy += 620 * dt; e.y += e.vy * dt;
+                              if (e.y >= this.groundY - 12) { e.y = this.groundY - 12; e.vy = 0; }
+                            } else if (e.kind === 'wolf') {
+                              e.x -= 155 * nightMult * dt;
+                              e.y = (this.groundY - 8) - Math.abs(Math.sin(time * 0.008 + e.phase)) * 22;
+                            } else if (e.kind === 'bat') {
+                              e.x -= 135 * nightMult * dt;
+                              e.y = e.baseY + Math.sin(time * 0.006 + e.phase) * 32;
+                            } else if (e.kind === 'ghost') {
+                              e.x -= 78 * nightMult * dt;
+                              e.y = e.baseY + Math.sin(time * 0.0035 + e.phase) * 18;
+                              e.setAlpha(0.75 + Math.sin(time * 0.008 + e.phase) * 0.2);
+                            } else if (e.kind === 'medusa') {
+                              e.x -= 125 * nightMult * dt;
+                              e.y = e.baseY + Math.sin(time * 0.005 + e.phase) * 28;
+                            } else {
+                              e.x -= 85 * nightMult * dt;
+                            }
+                            if (e.tagText) { e.tagText.x = e.x; e.tagText.y = e.y - 24; }
+
+                            if (e.kind === 'skeleton') {
+                              e.shootTimer -= delta;
+                              if (e.shootTimer <= 0 && e.x < W - 40 && e.x > this.hero.x + 80) {
+                                e.shootTimer = 2600;
+                                const bone = this.add.sprite(e.x - 10, e.y - 10, 'bone_proj').setScale(1.3).setDepth(18);
+                                bone.vx = -165; bone.vy = -240;
+                                this.enemyProjectiles.push(bone);
+                              }
+                            }
+
+                            const hitByWhip = this.whip.visible && Math.abs(e.x - this.whip.x) < (36 + this.whipLevel * 10) && Math.abs(e.y - this.whip.y) < 34;
+                            const hitByFire = this.fires.some((f) => Math.abs(e.x - f.x) < 26 && Math.abs(e.y - f.y) < 30);
+
+                            if (hitByWhip || hitByFire) {
+                              this.spawnDeathFlame(e.x, e.y);
+                              ChiptuneAudio.playHit();
+                              if (Math.random() > 0.45) {
+                                const roll = Math.random();
+                                const tex = roll < 0.16 ? 'item_cross' : (roll < 0.30 ? 'item_shield' : 'heart_drop');
+                                const d = this.add.sprite(e.x, e.y, tex).setScale(1.4).setDepth(17);
+                                d.kind = tex === 'item_cross' ? 'cross' : (tex === 'item_shield' ? 'shield' : 'heart');
+                                this.drops.push(d);
+                              }
+                              if (e.tagText) e.tagText.destroy();
+                              e.destroy(); this.enemies.splice(i, 1);
+                              continue;
+                            }
+
+                            if (Math.abs(e.x - this.hero.x) < 20 && Math.abs(e.y - this.hero.y) < 24) {
+                              this.spawnDeathFlame(this.hero.x, this.hero.y);
+                              this.damageHero();
+                              if (e.tagText) e.tagText.destroy();
+                              e.destroy(); this.enemies.splice(i, 1);
+                              continue;
+                            }
+
+                            if (e.x < -40) {
+                              if (e.tagText) e.tagText.destroy();
+                              e.destroy(); this.enemies.splice(i, 1);
+                            }
+                          }
+
+                          for (let i = this.enemyProjectiles.length - 1; i >= 0; i--) {
+                            const b = this.enemyProjectiles[i];
+                            b.vy += 560 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.rotation -= 10 * dt;
+                            if (Math.abs(b.x - this.hero.x) < 18 && Math.abs(b.y - this.hero.y) < 22) {
+                              this.damageHero(); b.destroy(); this.enemyProjectiles.splice(i, 1);
+                            } else if (b.y > this.groundY + 20 || b.x < -20) {
+                              b.destroy(); this.enemyProjectiles.splice(i, 1);
+                            }
+                          }
+
+                          for (let i = this.drops.length - 1; i >= 0; i--) {
+                            const d = this.drops[i];
+                            if (d.y < this.groundY - 12) d.y += 65 * dt;
+                            d.x -= scrollSpd * 0.5;
+                            if (Math.abs(d.x - this.hero.x) < 30 && Math.abs(d.y - this.hero.y) < 34) {
+                              if (d.kind === 'orb') { ChiptuneAudio.playStageClear(); this.updateHearts(6); }
+                              else if (d.kind === 'chain') { this.upgradeWhip(); }
+                              else if (d.kind === 'shield') {
+                                this.equipShield(true);
+                                ChiptuneAudio.playUpgrade();
+                                this.showBanner('SACRED SHIELD EQUIPPED!');
+                              } else if (d.kind === 'cross') {
+                                this.subWeapon = 'cross';
+                                document.getElementById('hud-sub').textContent = 'CROSS';
+                                ChiptuneAudio.playUpgrade();
+                                this.showBanner('SACRED CROSS ACQUIRED! DBL-CLICK [CROSS] OR PRESS [X]!');
+                              } else if (d.kind === 'water') {
+                                this.subWeapon = 'water';
+                                document.getElementById('hud-sub').textContent = 'WATER';
+                                ChiptuneAudio.playHeart();
+                              } else { ChiptuneAudio.playHeart(); this.updateHearts(1); }
+                              d.destroy(); this.drops.splice(i, 1);
+                            } else if (d.x < -20) { d.destroy(); this.drops.splice(i, 1); }
+                          }
+                        }
+                      }
+
+                      fetch('{{CS_STATIC_BASE}}/src/browser/media/repos.json', { cache: 'no-store' })
+                        .then((res) => (res.ok ? res.json() : null))
+                        .then((data) => {
+                          if (data && Array.isArray(data.repos)) REPO_LIST = data.repos;
+                        })
+                        .catch(() => {})
+                        .finally(() => {
+                          new Phaser.Game({
+                            type: Phaser.AUTO, parent: 'phaser-game', transparent: true, pixelArt: true,
+                            scale: { mode: Phaser.Scale.RESIZE, width: window.innerWidth, height: window.innerHeight },
+                            scene: [CodeQuestScene]
+                          });
+                        });
+
+                      const stage = document.getElementById('nes-stage');
+                      const form = document.getElementById('login-form');
+                      const submitBtn = document.getElementById('submit-btn');
+                      const errMsg = document.getElementById('error-msg');
+                      let submitting = false;
+
+                      if (errMsg && errMsg.textContent.trim().length > 0) {
+                        ChiptuneAudio.playHit();
+                        stage.classList.add('is-error');
+                      }
+
+                      const minBtn = document.getElementById('minimize-toggle');
+                      const hamBtn = document.getElementById('hamburger-toggle');
+
+                      function setMinimized(minimized) {
+                        stage.classList.toggle('is-minimized', minimized);
+                        hamBtn.classList.toggle('is-visible', minimized);
+                        if (minimized) {
+                          document.getElementById('password-input').blur();
+                        }
+                      }
+
+                      minBtn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        setMinimized(true);
+                      });
+
+                      hamBtn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        setMinimized(false);
+                      });
+
+                      form.addEventListener('submit', (e) => {
+                        if (submitting) return;
+                        e.preventDefault();
+                        submitting = true;
+                        submitBtn.disabled = true;
+                        ChiptuneAudio.playStageClear();
+                        triggerClearGlobal();
+                        stage.classList.add('is-entering');
+                        setTimeout(() => { form.submit(); }, 750);
+                      });
+    </script>
+  </body>
+</html>

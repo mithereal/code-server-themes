@@ -1,0 +1,11 @@
+[Unit]
+Description=Periodically scan /srv/shared-projects for Code-Quest
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=2min
+AccuracySec=15s
+Unit=code-quest-repos.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CODE-QUEST: HYRULE × VI — {{I18N_LOGIN_TITLE}}</title>
+    <link rel="icon" href="{{CS_STATIC_BASE}}/src/browser/media/favicon.ico" type="image/x-icon" />
+    <script src="{{CS_STATIC_BASE}}/src/browser/pages/static/phaser.min.js"></script>
+    <style>
+        * { box-sizing: border-box; }
+        html, body {
+          margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+          background: #0b1410; color: #f8f6ec;
+          font-family: 'Courier New', Courier, monospace;
+          display: flex; align-items: center; justify-content: center;
+          image-rendering: pixelated;
+        }
+        #phaser-game { position: fixed; inset: 0; z-index: 1; }
+
+        /* FF6 Encounter Screen Wipe Overlay */
+        .ff-wipe {
+          position: fixed; inset: 0; z-index: 35; pointer-events: none;
+          background: repeating-linear-gradient(
+            0deg,
+            rgba(255, 255, 255, 0.95) 0px,
+            rgba(255, 255, 255, 0.95) 16px,
+            rgba(12, 18, 48, 0.98) 16px,
+            rgba(12, 18, 48, 0.98) 32px
+          );
+          opacity: 0; transform: scaleY(0);
+          transition: opacity 0.15s steps(3), transform 0.28s steps(6);
+        }
+        .ff-wipe.is-active { opacity: 1; transform: scaleY(1); }
+
+        /* Zelda 3 / SNES Top Dialog Box */
+        .snes-banner {
+          position: fixed; top: 16px; left: 50%; transform: translateX(-50%) translateY(-150%);
+          z-index: 40; width: 92%; max-width: 600px;
+          background: linear-gradient(180deg, #16301f 0%, #0b1910 100%);
+          border: 3px solid #e6c656; border-radius: 6px;
+          box-shadow: 0 0 0 3px #080d0a, 0 10px 26px rgba(0, 0, 0, 0.85);
+          padding: 10px 16px; text-align: center;
+          transition: transform 0.25s steps(5); pointer-events: none;
+        }
+        .snes-banner.is-shown { transform: translateX(-50%) translateY(0); }
+        .snes-banner-inner { font-size: 12.5px; font-weight: 700; letter-spacing: 0.1em; color: #f8f6ec; }
+
+        /* Main Login Window (Zelda 3 Emerald & Gold Frame) */
+        .login-stage {
+          position: relative; z-index: 20; width: 100%; max-width: 470px; padding: 14px;
+          pointer-events: none;
+          transform-origin: top right;
+          transition: opacity 0.35s steps(5), transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .login-stage.is-entering { opacity: 0; transform: scale(1.05); }
+        .login-stage.is-minimized {
+          opacity: 0;
+          transform: translate(35vw, -35vh) scale(0.05);
+          pointer-events: none;
+        }
+        .login-stage.is-minimized .snes-box { pointer-events: none; }
+
+        @keyframes snes-shake {
+          0%, 100% { transform: translateX(0); }
+          25% { transform: translateX(-8px); }
+          50% { transform: translateX(8px); }
+          75% { transform: translateX(-4px); }
+        }
+        .login-stage.is-error { animation: snes-shake 0.32s steps(4); }
+
+        .snes-box {
+          pointer-events: auto; position: relative;
+          background: linear-gradient(180deg, rgba(16, 36, 24, 0.93) 0%, rgba(9, 20, 14, 0.95) 100%);
+          border: 4px solid #e6c656; border-radius: 8px;
+          box-shadow: inset 0 0 0 3px #2b6e44, 0 0 0 4px #070d09, 0 20px 50px rgba(0, 0, 0, 0.85);
+          padding: 18px 24px 20px; text-align: center;
+        }
+        .snes-icon-btn {
+          position: absolute; top: 10px; width: 28px; height: 28px;
+          background: #102418; border: 2px solid #e6c656; border-radius: 4px; color: #f7df7c;
+          font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+          display: flex; align-items: center; justify-content: center; padding: 0;
+        }
+        .snes-icon-btn.left { left: 12px; }
+        .snes-icon-btn.mid-right { right: 46px; }
+        .snes-icon-btn.right { right: 12px; }
+        .snes-icon-btn:hover { background: #2b6e44; color: #ffffff; }
+        .snes-icon-btn.is-muted { opacity: 0.45; }
+
+        /* Upper-Right Hamburger Button */
+        .hamburger-btn {
+          position: fixed; top: 14px; right: 14px; z-index: 50;
+          width: 36px; height: 36px;
+          background: #102418; border: 3px solid #e6c656; border-radius: 6px; color: #f7df7c;
+          box-shadow: 0 0 0 3px #070d09, 0 6px 18px rgba(0, 0, 0, 0.85);
+          font-family: inherit; font-size: 18px; font-weight: 700; cursor: pointer;
+          display: none; align-items: center; justify-content: center; padding: 0;
+        }
+        .hamburger-btn.is-visible { display: flex; }
+        .hamburger-btn:hover { background: #2b6e44; color: #ffffff; border-color: #f8f6ec; }
+      .hud-strip {
+        display: flex; justify-content: space-between; align-items: center; gap: 6px;
+        margin: 26px 0 10px; padding: 6px 10px;
+        background: rgba(7, 15, 11, 0.88); border: 2px solid #3c7a52; border-radius: 4px;
+        font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; color: #f7df7c;
+      }
+      .hud-hearts { color: #f43f5e; letter-spacing: 1px; }
+      .hud-rupees { color: #4ade80; }
+      .hud-magic { color: #38bdf8; }
+
+      .snes-title {
+        margin: 4px 0 0; font-size: 23px; font-weight: 700; letter-spacing: 0.18em;
+        color: #f8f6ec; text-shadow: 2px 2px 0 #1b4d2e, 4px 4px 0 #070d09;
+      }
+      .snes-sub { margin: 4px 0 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.18em; color: #e6c656; }
+      .hud-progress {
+        margin-bottom: 8px; font-size: 10px; font-weight: 700;
+        letter-spacing: 0.12em; color: #4ade80;
+      }
+      .ng-plus-btn {
+        display: none; margin: 0 auto 10px; padding: 5px 12px;
+        background: #102418; border: 2px solid #4ade80; border-radius: 4px; color: #4ade80;
+        font-family: inherit; font-size: 11px; font-weight: 700;
+        letter-spacing: 0.14em; cursor: pointer;
+      }
+      .ng-plus-btn.is-visible { display: inline-block; }
+      .ng-plus-btn:hover { background: #166534; color: #ffffff; border-color: #ffffff; }
+
+      .snes-quote { margin: 0 0 14px; font-size: 11.5px; line-height: 1.45; color: #d5e3d8; }
+      .snes-form { display: flex; flex-direction: column; gap: 10px; }
+      .snes-input {
+        width: 100%; padding: 10px 14px; font-family: inherit; font-size: 14px; font-weight: 700;
+        letter-spacing: 0.14em; text-align: center; color: #f8f6ec;
+        background: #0a1710; border: 3px solid #63a378; border-radius: 4px; outline: none;
+      }
+      .snes-input:focus { border-color: #f7df7c; background: #102419; }
+      .snes-btn {
+        width: 100%; padding: 11px 16px; font-family: inherit; font-size: 13px; font-weight: 700;
+        letter-spacing: 0.16em; color: #0a1710; cursor: pointer;
+        background: linear-gradient(180deg, #f7df7c 0%, #d4af37 100%);
+        border: 3px solid #f8f6ec; border-radius: 4px; box-shadow: inset -2px -2px 0 #8c6d19;
+      }
+      .snes-btn:hover { filter: brightness(1.08); }
+      .controls-hint { margin-top: 8px; font-size: 9.5px; color: #8fb89d; letter-spacing: 0.04em; }
+      .snes-error { color: #fb7185; font-size: 12px; font-weight: 700; }
+      .snes-error:empty { display: none; }
+
+      /* FF6 Classic Blue Gradient Battle Window */
+      .ff6-battle-hud {
+        position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%) translateY(150%);
+        z-index: 30; width: 94%; max-width: 660px;
+        display: grid; grid-template-columns: 165px 1fr; gap: 8px;
+        transition: transform 0.25s steps(5);
+      }
+      .ff6-battle-hud.is-active { transform: translateX(-50%) translateY(0); }
+      .ff6-panel {
+        background: linear-gradient(180deg, #1b368c 0%, #0a143d 100%);
+        border: 3px solid #e2e8f0; border-radius: 6px;
+        box-shadow: inset 0 0 0 2px #3b66d4, 0 8px 24px rgba(0, 0, 0, 0.9);
+        padding: 10px 14px; color: #f8fafc; font-size: 12px; font-weight: 700;
+      }
+      .ff6-commands { display: flex; flex-direction: column; gap: 5px; }
+      .ff6-cmd-btn {
+        background: transparent; border: none; color: #f8fafc; font-family: inherit;
+        font-size: 12px; font-weight: 700; text-align: left; cursor: pointer; padding: 2px 4px;
+      }
+      .ff6-cmd-btn:hover, .ff6-cmd-btn.is-selected { color: #fde047; }
+      .ff6-cmd-btn.is-selected::before { content: '► '; }
+      .ff6-status-row {
+        display: flex; justify-content: space-between; align-items: center;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.2); padding-bottom: 6px; margin-bottom: 6px;
+      }
+      .atb-bar-wrap {
+        width: 110px; height: 10px; background: #060b24; border: 2px solid #cbd5e1; border-radius: 2px; overflow: hidden;
+      }
+      .atb-bar-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #f59e0b, #fde047); }
+      .ff6-log { font-size: 11px; color: #bae6fd; line-height: 1.4; }
+    </style>
+</head>
+<body>
+<div id="phaser-game"></div>
+<div class="ff-wipe" id="ff-wipe"></div>
+
+<div class="snes-banner" id="snes-banner">
+    <div class="snes-banner-inner" id="snes-banner-text">HYRULE LIGHT WORLD — PATROLLING REPOSITORIES</div>
+</div>
+
+<button type="button" class="hamburger-btn" id="hamburger-toggle" title="Restore Login Window">☰</button>
+
+<div class="login-stage" id="login-stage">
+    <main class="snes-box">
+        <button type="button" class="snes-icon-btn left" id="world-toggle" title="Toggle Light World / Dark World">☀</button>
+        <button type="button" class="snes-icon-btn mid-right" id="minimize-toggle" title="Minimize to Upper-Right Menu">_</button>
+        <button type="button" class="snes-icon-btn right" id="audio-toggle" title="Toggle SNES Chiptune Sound">♪</button>
+        <div class="hud-strip">
+            <span class="hud-hearts" id="hud-hearts">♥♥♥♥♥♥</span>
+            <span class="hud-rupees" id="hud-rupees">◆ 025</span>
+            <span class="hud-magic" id="hud-mp">MP 30/30</span>
+            <span id="hud-mode">EXPLORE</span>
+        </div>
+
+        <h1 class="snes-title">CODE-QUEST</h1>
+        <div class="snes-sub" id="hud-zone-label">— HYRULE × VI —</div>
+        <div class="hud-progress" id="hud-progress">REPOS PURIFIED: 0 / 0</div>
+        <button type="button" class="ng-plus-btn" id="ng-plus-btn">↻ ENTER NEW GAME+ (HARDER)</button>
+        <p class="snes-quote">“<span id="cicero-quote-text">{{I18N_LOGIN_BELOW}}</span>”</p>
+
+        <form class="snes-form" id="login-form" method="post">
+            <input class="snes-input" type="text" name="base" value="./" hidden />
+            <input required autofocus id="password-input" class="snes-input" type="password" name="password" placeholder="{{I18N_PASSWORD_PLACEHOLDER}}" autocomplete="current-password" />
+            <button class="snes-btn" id="submit-btn" type="submit">► {{I18N_SUBMIT}}</button>
+            <div class="snes-error" id="error-msg">{{ERROR}}</div>
+        </form>
+        <div class="controls-hint">ARROWS: MOVE LINK · [Z]/CLICK: SWORD · TOUCH ENEMY: FF6 BATTLE!</div>
+    </main>
+</div>
+
+<!-- FF6 ATB Battle Command & Status Window -->
+<div class="ff6-battle-hud" id="ff6-battle-hud">
+    <div class="ff6-panel ff6-commands">
+        <button type="button" class="ff6-cmd-btn is-selected" data-cmd="fight">FIGHT</button>
+        <button type="button" class="ff6-cmd-btn" data-cmd="magic">ULTIMA (10 MP)</button>
+        <button type="button" class="ff6-cmd-btn" data-cmd="item">POTION</button>
+        <button type="button" class="ff6-cmd-btn" data-cmd="run">RUN</button>
+    </div>
+    <div class="ff6-panel">
+        <div class="ff6-status-row">
+            <span>LINK &nbsp;<span id="ff6-hp">HP 120/120</span></span>
+            <span>ATB <div class="atb-bar-wrap" style="display:inline-block;vertical-align:middle;"><div class="atb-bar-fill" id="ff6-atb-fill"></div></div></span>
+        </div>
+        <div class="ff6-status-row">
+            <span id="ff6-enemy-name" style="color:#fda4af;">MOBLIN</span>
+            <span id="ff6-enemy-hp" style="color:#fde047;">HP 75/75</span>
+        </div>
+        <div class="ff6-log" id="ff6-log">ATB charging...</div>
+    </div>
+</div>
+
+<script>
+    fetch('{{CS_STATIC_BASE}}/src/browser/pages/static/quote.json', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && data.quote) document.getElementById('cicero-quote-text').textContent = data.quote.trim();
+      })
+      .catch(() => {});
+
+
+            const SnesAudio = (() => {
+              let ctx = null, muted = localStorage.getItem('code_quest_snes_muted') === '1';
+              const btn = document.getElementById('audio-toggle');
+              if (muted) btn.classList.add('is-muted');
+              btn.addEventListener('click', () => {
+                muted = !muted;
+                localStorage.setItem('code_quest_snes_muted', muted ? '1' : '0');
+                btn.classList.toggle('is-muted', muted);
+              });
+              const getCtx = () => {
+                if (muted) return null;
+                if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) ctx = new AC(); }
+                if (ctx && ctx.state === 'suspended') ctx.resume();
+                return ctx;
+              };
+              const tone = (freq, dur, type = 'triangle', vol = 0.035, delay = 0) => {
+                const ac = getCtx(); if (!ac) return;
+                const t = ac.currentTime + delay;
+                const osc = ac.createOscillator(), g = ac.createGain();
+                osc.type = type; osc.frequency.setValueAtTime(freq, t);
+                g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+                osc.connect(g); g.connect(ac.destination); osc.start(t); osc.stop(t + dur + 0.01);
+              };
+              return {
+                playSword: () => { tone(880, 0.05, 'sawtooth', 0.025, 0); tone(440, 0.08, 'triangle', 0.025, 0.03); },
+                playRupee: () => { tone(987.77, 0.06, 'square', 0.02, 0); tone(1318.51, 0.14, 'square', 0.02, 0.05); },
+                playHeal: () => { [523.25, 659.25, 783.99].forEach((n, i) => tone(n, 0.12, 'triangle', 0.03, i * 0.06)); },
+                playAtbReady: () => { tone(1046.5, 0.06, 'square', 0.02, 0); tone(1318.5, 0.09, 'square', 0.02, 0.06); },
+                playHit: () => { tone(150, 0.12, 'sawtooth', 0.04, 0); tone(90, 0.16, 'triangle', 0.04, 0.05); },
+                playEncounter: () => {
+                  [523.25, 493.88, 466.16, 440, 415.3, 392, 349.23, 293.66].forEach((n, i) => tone(n, 0.07, 'sawtooth', 0.035, i * 0.045));
+                },
+                playMagic: () => {
+                  [587.33, 783.99, 987.77, 1174.66, 1567.98].forEach((n, i) => tone(n, 0.14, 'triangle', 0.035, i * 0.05));
+                },
+                playVictory: () => {
+                  [523.25, 523.25, 523.25, 523.25, 415.3, 466.16, 523.25, 466.16, 523.25].forEach((n, i) => {
+                    const d = [0, 0.11, 0.22, 0.33, 0.52, 0.72, 0.92, 1.08, 1.22][i];
+                    tone(n, i === 8 ? 0.42 : 0.1, 'square', 0.03, d);
+                  });
+                },
+                playPortal: () => {
+                  [329.63, 392, 493.88, 659.25].forEach((n, i) => tone(n, 0.18, 'triangle', 0.035, i * 0.12));
+                }
+              };
+            })();
+              function buildHyruleTextures(scene) {
+                const drawGrid = (key, rows, palette, pxSize = 2) => {
+                  const g = scene.make.graphics({ x: 0, y: 0, add: false });
+                  for (let y = 0; y < rows.length; y++) {
+                    for (let x = 0; x < rows[0].length; x++) {
+                      const ch = rows[y][x];
+                      if (ch !== '.' && palette[ch]) { g.fillStyle(palette[ch], 1); g.fillRect(x * pxSize, y * pxSize, pxSize, pxSize); }
+                    }
+                  }
+                  g.generateTexture(key, rows[0].length * pxSize, rows.length * pxSize);
+                };
+
+                const linkPal = {
+                  G: 0x22c55e, g: 0x15803d, Y: 0xfacc15, S: 0xfde68a, s: 0xd97706,
+                  B: 0x2563eb, R: 0xdc2626, W: 0xf8fafc, K: 0x1e1b2e, L: 0x78350f
+                };
+                drawGrid('link_0', [
+                  '....GGGGGG......', '...GggggggG.....', '..GGYYYYYYGG....', '..YSSSSSSSSY....',
+                  '..YSKSSSSKSY....', '...SSSSSSSS.....', '.BBGGGGGGGGBB...', 'BWWBggggggBWWB..',
+                  'BRRBLLLLLLBRRB..', '.BB.GGGGGG.BB...', '....GggggG......', '....LL..LL......',
+                  '...LLL..LLL.....', '...KKK..KKK.....'
+                ], linkPal, 2);
+                drawGrid('link_1', [
+                  '....GGGGGG......', '...GggggggG.....', '..GGYYYYYYGG....', '..YSSSSSSSSY....',
+                  '..YSKSSSSKSY....', '...SSSSSSSS.....', '.BBGGGGGGGGBB...', 'BWWBggggggBWWB..',
+                  'BRRBLLLLLLBRRB..', '.BB.GGGGGG.BB...', '....GggggG......', '.....LL.LL......',
+                  '.....LL.LL......', '....KKK.KKK.....'
+                ], linkPal, 2);
+
+                drawGrid('master_sword', [
+                  '......WWWW..', '....WWCCCCW.', '..WWCCCCCCW.', 'WWCCCCWWW...', 'WCCCWW......', 'WCW.........'
+                ], { W: 0xffffff, C: 0x7dd3fc }, 3);
+
+                drawGrid('hyrule_tree', [
+                  '....GGGGGG....', '..GGggggggGG..', '.GGgLLLLLLgGG.', 'GGgLLLLLLLLgGG',
+                  'GGgLLLLLLLLgGG', '.GGggggggggGG.', '..GGGGGGGGGG..', '.....BBBB.....',
+                  '.....BbbB.....', '....BBbbBB....'
+                ], { G: 0x14532d, g: 0x16a34a, L: 0x4ade80, B: 0x78350f, b: 0x451a03 }, 3);
+
+                const octPal = { R: 0xdc2626, r: 0x991b1b, Y: 0xfef08a, K: 0x0f172a };
+                drawGrid('octorok_0', ['...RRRRRR...', '..RrrrrrrR..', '.RrYKrrKYrR.', '.RrrrrrrrrR.', 'RRRRRRRRRRRR', 'Rr.RrrrrR.rR', '...Rr..rR...', '..RR....RR..'], octPal, 2);
+                drawGrid('octorok_1', ['...RRRRRR...', '..RrrrrrrR..', '.RrYKrrKYrR.', '.RrrrrrrrrR.', '.RRRRRRRRRR.', '..RrrrrrrR..', '...Rr..rR...', '...RR..RR...'], octPal, 2);
+
+                const mobPal = { B: 0x92400e, b: 0xb45309, Y: 0xfacc15, R: 0xef4444, W: 0xf8fafc };
+                drawGrid('moblin_0', ['..BB....BB..', '.BbbBBBBbbB.', '.BbRbbbbRbB.', '..BbbWWbbB..', '.BBBBBBBBBB.', 'Bb.BbbbbB.bB', '...BbbbbB...', '..Bb....bB..', '.BB......BB.'], mobPal, 2);
+                drawGrid('moblin_1', ['..BB....BB..', '.BbbBBBBbbB.', '.BbRbbbbRbB.', '..BbbWWbbB..', '.BBBBBBBBBB.', '..BbBbbbBbB.', '...BbbbbB...', '...Bb..bB...', '...BB..BB...'], mobPal, 2);
+
+                const stPal = { W: 0xf1f5f9, w: 0x94a3b8, R: 0xef4444 };
+                drawGrid('stalfos_0', ['...WWWWWW...', '..WwwwwwwW..', '..WwRWWwRW..', '...WwwwwW...', '.WWWWWWWWWW.', 'Ww..WwwW..wW', '....WwwW....', '...Ww..wW...', '..WW....WW..'], stPal, 2);
+                drawGrid('stalfos_1', ['...WWWWWW...', '..WwwwwwwW..', '..WwRWWwRW..', '...WwwwwW...', '.WWWWWWWWWW.', '.Ww.WwwW.wW.', '....WwwW....', '....Ww.wW...', '....WW.WW...'], stPal, 2);
+
+                drawGrid('ganon_boss', [
+                  '....BBBB......BBBB....', '..BBbbbbBB..BBbbbbBB..', '.BbYYYYbbBBBBbYYYYbbB.', 'BbbRRRRbbbbbbbRRRRbbB.',
+                  'BbbREERbbbbbbbREERbbB.', 'BbbbbbbbbbbbbbbbbbbbB.', '.BBbbbbWWbbbbWWbbbBB..', '..BBBBbbbbbbbbBBBB....',
+                  '.PPPPPPPPPPPPPPPPPPPP.', 'PPppPPPPPPPPPPPPPPppPP', 'PPppPPPPPPPPPPPPPPppPP', '.PP.PPPPPPPPPPPPPP.PP.',
+                  '....PPPPPP..PPPPPP....', '...BBBBBB....BBBBBB...'
+                ], { B: 0x1e3a8a, b: 0x1d4ed8, Y: 0xfacc15, R: 0xdc2626, E: 0xfef08a, W: 0xf8fafc, P: 0x7f1d1d, p: 0x450a0a }, 3);
+
+                drawGrid('hyrule_bush', ['...GGGGGG...', '.GGggggggGG.', 'GGgLLLLLLgGG', 'GgLLLLLLLLgG', 'GGgLLLLLLgGG', '.GGggggggGG.', '...GGGGGG...'], { G: 0x16a34a, g: 0x22c55e, L: 0x4ade80 }, 2);
+                drawGrid('bush_dark', ['...YYYYYY...', '.YYyyyyyyYY.', 'YYyLLLLLLyYY', 'YyLLLLLLLLyY', 'YYyLLLLLLyYY', '.YYyyyyyyYY.', '...YYYYYY...'], { Y: 0xa16207, y: 0xca8a04, L: 0xfacc15 }, 2);
+                drawGrid('rupee_green', ['...G...', '..GgG..', '.GgggG.', '.GgggG.', '..GgG..', '...G...'], { G: 0x16a34a, g: 0x86efac }, 2);
+                drawGrid('rupee_blue', ['...B...', '..BbB..', '.BbbbB.', '.BbbbB.', '..BbB..', '...B...'], { B: 0x2563eb, b: 0x93c5fd }, 2);
+                drawGrid('heart_pickup', ['.RR.RR.', 'RRRRRRR', 'RRRRRRR', '.RRRRR.', '..RRR..', '...R...'], { R: 0xf43f5e }, 2);
+                drawGrid('magic_jar', ['..YY..', '.BBBB.', 'BWWWWB', 'BWWWWB', '.BBBB.'], { Y: 0xfacc15, B: 0x0284c7, W: 0xbae6fd }, 2);
+              }
+
+              let toggleWorldGlobal = () => {};
+              let triggerClearGlobal = () => {};
+              let setMinimizedGlobal = () => {};
+              let REPO_LIST = [];
+              class HyruleFF6Scene extends Phaser.Scene {
+                constructor() { super('HyruleFF6'); }
+
+                create() {
+                  buildHyruleTextures(this);
+                  const W = this.scale.width, H = this.scale.height;
+
+                  this.anims.create({ key: 'link_walk', frames: [{ key: 'link_0' }, { key: 'link_1' }], frameRate: 6, repeat: -1 });
+                  this.anims.create({ key: 'octo_walk', frames: [{ key: 'octorok_0' }, { key: 'octorok_1' }], frameRate: 5, repeat: -1 });
+                  this.anims.create({ key: 'moblin_walk', frames: [{ key: 'moblin_0' }, { key: 'moblin_1' }], frameRate: 5, repeat: -1 });
+                  this.anims.create({ key: 'stalfos_walk', frames: [{ key: 'stalfos_0' }, { key: 'stalfos_1' }], frameRate: 5, repeat: -1 });
+
+                  this.isDarkWorld = false;
+                  this.inBattle = false;
+                  this.rupees = 25;
+                  this.hearts = 6;
+                  this.linkHp = 120;
+                  this.linkMaxHp = 120;
+                  this.linkMp = 30;
+                  this.linkMaxMp = 30;
+                  this.atb = 0;
+                  this.enemyAtb = 0;
+                  this.activeBattleEnemy = null;
+                  this.manualTimer = 0;
+                  this.repoCursor = 0;
+                  this.purifiedRepos = new Set();
+                  this.questBeaten = false;
+                  this.ngPlusLevel = 0;
+
+                  this.updateProgressHud = () => {
+                    const total = REPO_LIST.length;
+                    const el = document.getElementById('hud-progress');
+                    if (el) {
+                      const prefix = this.ngPlusLevel > 0 ? `NG+${this.ngPlusLevel} · ` : '';
+                      el.textContent = total > 0
+                        ? `${prefix}REPOS PURIFIED: ${this.purifiedRepos.size} / ${total}`
+                        : `${prefix}HYRULE FREE ROAM`;
+                    }
+                  };
+                  this.updateProgressHud();
+
+                  const ngBtn = document.getElementById('ng-plus-btn');
+                  if (ngBtn) {
+                    ngBtn.addEventListener('click', (e) => {
+                      e.stopPropagation();
+                      this.startNewGamePlus();
+                    });
+                  }
+
+                  this.overworldGroup = this.add.container(0, 0).setDepth(2);
+                  this.grassBg = this.add.rectangle(W / 2, H / 2, W, H, 0x2d6a3e);
+                  this.overworldGroup.add(this.grassBg);
+
+                  this.roadGfx = this.add.graphics();
+                  this.drawOverworldTerrain(W, H);
+                  this.overworldGroup.add(this.roadGfx);
+
+                  this.trees = [];
+                  for (let tx = 40; tx < W + 120; tx += 110) {
+                    const topTree = this.add.sprite(tx, 54, 'hyrule_tree').setScale(1.3);
+                    const botTree = this.add.sprite(tx + 45, H - 46, 'hyrule_tree').setScale(1.3);
+                    this.overworldGroup.add([topTree, botTree]);
+                    this.trees.push(topTree, botTree);
+                  }
+
+                  this.landmarks = [];
+                  for (let i = 0; i < 4; i++) {
+                    this.landmarks.push(this.createRepoLandmark(220 + i * 320, H * 0.28));
+                  }
+
+                  this.bushes = [];
+                  for (let b = 0; b < 8; b++) {
+                    const bush = this.add.sprite(140 + Math.random() * (W - 200), H * (0.42 + Math.random() * 0.34), 'hyrule_bush').setScale(1.5);
+                    this.overworldGroup.add(bush);
+                    this.bushes.push(bush);
+                  }
+
+                  this.pickups = [];
+                  this.link = this.add.sprite(W * 0.28, H * 0.62, 'link_0').setScale(1.5).setDepth(15);
+                  this.link.play('link_walk');
+                  this.sword = this.add.sprite(this.link.x + 22, this.link.y, 'master_sword').setScale(1.4).setDepth(16).setVisible(false);
+                  this.swordTimer = 0;
+
+                  this.owEnemies = [];
+                  for (let e = 0; e < 4; e++) {
+                    this.spawnOverworldEnemy(W * (0.55 + e * 0.16), H * (0.46 + (e % 3) * 0.14));
+                  }
+
+                  this.battleGroup = this.add.container(0, 0).setDepth(25).setVisible(false);
+                  this.battleSky = this.add.rectangle(W / 2, H / 2, W, H, 0x162447);
+                  this.battleFloor = this.add.graphics();
+                  this.battleFloor.fillStyle(0x1f4037, 1);
+                  this.battleFloor.fillRect(0, H * 0.56, W, H * 0.44);
+                  this.battleFloor.fillStyle(0x2d5a4c, 1);
+                  for (let gy = H * 0.58; gy < H; gy += 28) {
+                    this.battleFloor.fillRect(0, gy, W, 6);
+                  }
+                  this.battleGroup.add([this.battleSky, this.battleFloor]);
+
+                  this.battleLink = this.add.sprite(W * 0.74, H * 0.62, 'link_0').setScale(2.3).setFlipX(true);
+                  this.battleEnemySprite = this.add.sprite(W * 0.26, H * 0.60, 'moblin_0').setScale(2.5);
+                  this.battleGroup.add([this.battleLink, this.battleEnemySprite]);
+                  this.cursors = this.input.keyboard.createCursorKeys();
+                  this.swordKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.Z);
+                  this.spaceKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
+
+                  this.input.on('pointerdown', () => {
+                    if (document.activeElement === document.getElementById('password-input')) {
+                      document.getElementById('password-input').blur();
+                    }
+                    if (!this.inBattle) {
+                      this.activateManual();
+                      this.swingMasterSword();
+                    }
+                  });
+
+                  document.querySelectorAll('.ff6-cmd-btn').forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                      document.querySelectorAll('.ff6-cmd-btn').forEach((b) => b.classList.remove('is-selected'));
+                      btn.classList.add('is-selected');
+                      this.executeBattleCommand(btn.dataset.cmd);
+                    });
+                  });
+
+                  const banner = document.getElementById('snes-banner');
+                  const bannerText = document.getElementById('snes-banner-text');
+                  this.showBanner = (msg) => {
+                    bannerText.textContent = msg;
+                    banner.classList.add('is-shown');
+                    setTimeout(() => banner.classList.remove('is-shown'), 3000);
+                  };
+
+                  this.setDarkWorld = (dark) => {
+                    this.isDarkWorld = dark;
+                    document.getElementById('world-toggle').textContent = dark ? '☾' : '☀';
+                    this.grassBg.setFillStyle(dark ? 0x4a3b22 : 0x2d6a3e);
+                    this.bushes.forEach((b) => b.setTexture(dark ? 'bush_dark' : 'hyrule_bush'));
+                    this.drawOverworldTerrain(W, H);
+                    SnesAudio.playPortal();
+                    this.showBanner(dark ? 'WARPED TO THE GOLDEN DARK WORLD!' : 'RETURNED TO HYRULE LIGHT WORLD!');
+                  };
+                  toggleWorldGlobal = () => this.setDarkWorld(!this.isDarkWorld);
+                  document.getElementById('world-toggle').addEventListener('click', toggleWorldGlobal);
+
+                  triggerClearGlobal = () => {
+                    if (this.inBattle) this.endBattle(true);
+                    this.owEnemies.forEach((e) => { if (e.tag) e.tag.destroy(); e.destroy(); });
+                    this.owEnemies = [];
+                  };
+                }
+
+                startNewGamePlus() {
+                      fetch('{{CS_STATIC_BASE}}/src/browser/pages/static/repos.json', { cache: 'no-store' })
+                      .then((res) => (res.ok ? res.json() : null))
+                      .then((data) => {
+                        if (data && Array.isArray(data.repos)) REPO_LIST = data.repos;
+                      })
+                      .catch(() => {})
+                    .finally(() => {
+                      this.ngPlusLevel += 1;
+                      this.purifiedRepos.clear();
+                      this.questBeaten = false;
+                      this.repoCursor = 0;
+                      this.linkHp = this.linkMaxHp;
+                      this.linkMp = this.linkMaxMp;
+                      document.getElementById('hud-mp').textContent = `MP ${this.linkMp}/${this.linkMaxMp}`;
+                      this.updateProgressHud();
+
+                      const ngBtn = document.getElementById('ng-plus-btn');
+                      if (ngBtn) ngBtn.classList.remove('is-visible');
+
+                      document.getElementById('hud-zone-label').textContent = `— NEW GAME+ ${this.ngPlusLevel} —`;
+                      this.showBanner(`NEW GAME+ ${this.ngPlusLevel}! REPOS RESCANNED!`);
+                      SnesAudio.playPortal();
+                    });
+                }
+
+                drawOverworldTerrain(W, H) {
+                  this.roadGfx.clear();
+                  const pathColor = this.isDarkWorld ? 0x785a32 : 0xc2a36b;
+                  const borderColor = this.isDarkWorld ? 0x523c1e : 0x9c7f4c;
+                  this.roadGfx.fillStyle(borderColor, 1);
+                  this.roadGfx.fillRect(0, H * 0.56, W, 68);
+                  this.roadGfx.fillStyle(pathColor, 1);
+                  this.roadGfx.fillRect(0, H * 0.56 + 4, W, 60);
+                }
+
+                createRepoLandmark(x, y) {
+                  const repo = REPO_LIST.length > 0 ? REPO_LIST[this.repoCursor % REPO_LIST.length] : null;
+                  this.repoCursor++;
+                  const isDirty = repo ? repo.dirty : (this.repoCursor % 3 === 0);
+                  const name = repo ? repo.name : ['HYRULE-CASTLE', 'EASTERN-PALACE', 'DESERT-SHRINE', 'TOWER-OF-HERA'][this.repoCursor % 4];
+                  const branch = repo ? repo.branch : 'main';
+
+                  const g = this.add.graphics({ x, y });
+                  g.fillStyle(isDirty ? 0x7f1d1d : 0x1d4ed8, 1);
+                  g.fillTriangle(-44, 0, 0, -34, 44, 0);
+                  g.fillStyle(0xd6d3d1, 1);
+                  g.fillRect(-36, 0, 72, 38);
+                  g.fillStyle(0x1c1917, 1);
+                  g.fillRect(-10, 14, 20, 24);
+                  this.overworldGroup.add(g);
+
+                  const label = this.add.text(x, y - 40, `${name}\n[${branch}]`, {
+                    fontFamily: '"Courier New", monospace', fontSize: '10px', fontStyle: 'bold',
+                    color: isDirty ? '#fda4af' : '#fde047', backgroundColor: '#09140e',
+                    padding: { x: 4, y: 2 }, align: 'center'
+                  }).setOrigin(0.5, 1);
+                  this.overworldGroup.add(label);
+
+                  return { gfx: g, label, repo, name, branch, isDirty, announced: false };
+                }
+                spawnOverworldEnemy(x, y) {
+                  const unpurified = REPO_LIST.filter((r) => !this.purifiedRepos.has(r.name));
+                  const pool = unpurified.length > 0 ? unpurified : REPO_LIST;
+                  const repo = pool.length > 0 ? pool[Math.floor(Math.random() * pool.length)] : null;
+
+                  let kind = 'moblin', tex = 'moblin_0', anim = 'moblin_walk', label = '';
+
+                  if (repo) {
+                    const pick = (Array.isArray(repo.enemies) && repo.enemies.length > 0)
+                      ? repo.enemies[Math.floor(Math.random() * repo.enemies.length)]
+                      : { kind: 'zombie', label: repo.branch };
+
+                    if (!this.purifiedRepos.has(repo.name)) {
+                      kind = 'ganon';
+                      tex = 'ganon_boss';
+                      anim = null;
+                      label = `${repo.name.toUpperCase()} (${pick.label})`;
+                    } else if (pick.kind === 'skeleton' || pick.kind === 'ghost') {
+                      kind = 'stalfos';
+                      tex = 'stalfos_0';
+                      anim = 'stalfos_walk';
+                      label = pick.label;
+                    } else {
+                      kind = 'octorok';
+                      tex = 'octorok_0';
+                      anim = 'octo_walk';
+                      label = pick.label;
+                    }
+                  } else {
+                    const roll = Math.random();
+                    if (roll > 0.78) { kind = 'ganon'; tex = 'ganon_boss'; anim = null; label = 'DIRTY-BRANCH'; }
+                    else if (roll > 0.45) { kind = 'stalfos'; tex = 'stalfos_0'; anim = 'stalfos_walk'; }
+                    else { kind = 'octorok'; tex = 'octorok_0'; anim = 'octo_walk'; }
+                  }
+
+                  const spr = this.add.sprite(x, y, tex).setScale(kind === 'ganon' ? 1.15 : 1.45).setDepth(14);
+                  if (anim) spr.play(anim);
+                  spr.kind = kind;
+                  spr.repo = repo;
+                  spr.label = label || kind.toUpperCase();
+                  spr.vx = (Math.random() > 0.5 ? 1 : -1) * 38;
+                  spr.vy = (Math.random() > 0.5 ? 1 : -1) * 24;
+
+                  if (label) {
+                    spr.tag = this.add.text(x, y - 22, label, {
+                      fontFamily: '"Courier New", monospace', fontSize: '9px', fontStyle: 'bold',
+                      color: '#fda4af', backgroundColor: '#09140e', padding: { x: 3, y: 1 }
+                    }).setOrigin(0.5, 1).setDepth(15);
+                  }
+
+                  this.owEnemies.push(spr);
+                }
+
+                activateManual() {
+                  this.manualTimer = 6000;
+                  document.getElementById('hud-mode').textContent = 'MANUAL';
+                }
+
+                swingMasterSword() {
+                  if (this.swordTimer > 0 || this.inBattle) return;
+                  this.swordTimer = 180;
+                  this.sword.setVisible(true);
+                  SnesAudio.playSword();
+                }
+
+                startFF6Battle(owEnemy) {
+                  if (this.inBattle) return;
+                  this.inBattle = true;
+                  this.activeBattleEnemy = owEnemy;
+                  SnesAudio.playEncounter();
+
+                  const loginStage = document.getElementById('login-stage');
+                  if (!loginStage.classList.contains('is-minimized')) {
+                    loginStage.style.opacity = '0.18';
+                    loginStage.style.pointerEvents = 'none';
+                  }
+
+                  const wipe = document.getElementById('ff-wipe');
+                  wipe.classList.add('is-active');
+
+                  setTimeout(() => {
+                    this.overworldGroup.setVisible(false);
+                    this.link.setVisible(false);
+                    this.sword.setVisible(false);
+                    this.owEnemies.forEach((e) => { e.setVisible(false); if (e.tag) e.tag.setVisible(false); });
+
+                    const isBoss = owEnemy.kind === 'ganon';
+                    const texMap = { ganon: 'ganon_boss', stalfos: 'stalfos_0', octorok: 'octorok_0', moblin: 'moblin_0' };
+                    this.battleEnemySprite.setTexture(texMap[owEnemy.kind] || 'moblin_0');
+                    this.battleEnemySprite.setScale(isBoss ? 2.1 : 2.8);
+                    this.battleEnemySprite.clearTint();
+
+                    const repoBossHp = (owEnemy.repo && owEnemy.repo.boss && owEnemy.repo.boss.hp) ? owEnemy.repo.boss.hp * 22 : 120;
+                    this.enemyMaxHp = (isBoss ? repoBossHp : 70) + (this.ngPlusLevel * 35);
+                    this.enemyHp = this.enemyMaxHp;
+                    this.atb = 35;
+                    this.enemyAtb = 0;
+
+                    document.getElementById('ff6-enemy-name').textContent = `${owEnemy.label.toUpperCase()}`;
+                    document.getElementById('ff6-enemy-hp').textContent = `HP ${this.enemyHp}/${this.enemyMaxHp}`;
+                    document.getElementById('ff6-hp').textContent = `HP ${this.linkHp}/${this.linkMaxHp}`;
+                    document.getElementById('ff6-log').textContent = `Encountered ${owEnemy.label.toUpperCase()}! ATB charging...`;
+
+                    this.battleGroup.setVisible(true);
+                    document.getElementById('ff6-battle-hud').classList.add('is-active');
+                    wipe.classList.remove('is-active');
+                  }, 320);
+                }
+
+                spawnDamageNumber(x, y, val, color = '#ffffff') {
+                  const txt = this.add.text(x, y, String(val), {
+                    fontFamily: '"Courier New", monospace', fontSize: '18px', fontStyle: 'bold',
+                    color, stroke: '#000000', strokeThickness: 3
+                  }).setOrigin(0.5).setDepth(40);
+                  this.tweens.add({
+                    targets: txt, y: y - 36, alpha: 0, duration: 750,
+                    onComplete: () => txt.destroy()
+                  });
+                }
+
+                executeBattleCommand(cmd) {
+                  if (!this.inBattle) return;
+                  if (this.atb < 100 && cmd !== 'run') {
+                    document.getElementById('ff6-log').textContent = 'ATB gauge still charging!';
+                    return;
+                  }
+
+                  if (cmd === 'run') {
+                    document.getElementById('ff6-log').textContent = 'Escaped back to Hyrule!';
+                    this.endBattle(false);
+                    return;
+                  }
+
+                  this.atb = 0;
+                  if (cmd === 'fight') {
+                    SnesAudio.playSword();
+                    const dmg = 38 + Math.floor(Math.random() * 18);
+                    this.enemyHp = Math.max(0, this.enemyHp - dmg);
+                    this.tweens.add({ targets: this.battleLink, x: this.battleLink.x - 36, duration: 90, yoyo: true });
+                    this.tweens.add({ targets: this.battleEnemySprite, tint: 0xff4444, duration: 110, yoyo: true });
+                    this.spawnDamageNumber(this.battleEnemySprite.x, this.battleEnemySprite.y - 24, dmg, '#fde047');
+                    document.getElementById('ff6-log').textContent = `Link strikes with Master Sword for ${dmg} DMG!`;
+                  } else if (cmd === 'magic') {
+                    if (this.linkMp < 10) {
+                      document.getElementById('ff6-log').textContent = 'Not enough MP for ULTIMA!';
+                      this.atb = 100;
+                      return;
+                    }
+                    this.linkMp -= 10;
+                    document.getElementById('hud-mp').textContent = `MP ${this.linkMp}/${this.linkMaxMp}`;
+                    SnesAudio.playMagic();
+                    const dmg = 72 + Math.floor(Math.random() * 24);
+                    this.enemyHp = Math.max(0, this.enemyHp - dmg);
+                    this.cameras.main.flash(220, 180, 230, 255);
+                    this.spawnDamageNumber(this.battleEnemySprite.x, this.battleEnemySprite.y - 28, dmg, '#38bdf8');
+                    document.getElementById('ff6-log').textContent = `ULTIMA erupts for ${dmg} magic DMG!`;
+                  } else if (cmd === 'item') {
+                    SnesAudio.playHeal();
+                    const heal = 60;
+                    this.linkHp = Math.min(this.linkMaxHp, this.linkHp + heal);
+                    document.getElementById('ff6-hp').textContent = `HP ${this.linkHp}/${this.linkMaxHp}`;
+                    this.spawnDamageNumber(this.battleLink.x, this.battleLink.y - 28, `+${heal}`, '#4ade80');
+                    document.getElementById('ff6-log').textContent = `Used Potion! Restored ${heal} HP.`;
+                  }
+
+                  document.getElementById('ff6-enemy-hp').textContent = `HP ${this.enemyHp}/${this.enemyMaxHp}`;
+                  if (this.enemyHp <= 0) {
+                    SnesAudio.playVictory();
+                    this.rupees += 15;
+                    document.getElementById('hud-rupees').textContent = `◆ ${String(this.rupees).padStart(3, '0')}`;
+                    document.getElementById('ff6-log').textContent = 'Victory! Gained 15 Rupees!';
+                    setTimeout(() => this.endBattle(true), 950);
+                  }
+                }
+
+                endBattle(defeated) {
+                  const wipe = document.getElementById('ff-wipe');
+                  wipe.classList.add('is-active');
+                  document.getElementById('ff6-battle-hud').classList.remove('is-active');
+
+                  setTimeout(() => {
+                    this.battleGroup.setVisible(false);
+                    this.overworldGroup.setVisible(true);
+                    this.link.setVisible(true);
+
+                    let clearedRepoName = null;
+                    if (this.activeBattleEnemy) {
+                      if (defeated) {
+                        if (this.activeBattleEnemy.kind === 'ganon' && this.activeBattleEnemy.repo) {
+                          clearedRepoName = this.activeBattleEnemy.repo.name;
+                        }
+                        if (this.activeBattleEnemy.tag) this.activeBattleEnemy.tag.destroy();
+                        this.activeBattleEnemy.destroy();
+                        this.owEnemies = this.owEnemies.filter((e) => e !== this.activeBattleEnemy);
+                      } else {
+                        this.activeBattleEnemy.x += 120;
+                      }
+                      this.activeBattleEnemy = null;
+                    }
+
+                    if (clearedRepoName) {
+                      this.purifiedRepos.add(clearedRepoName);
+                      this.updateProgressHud();
+
+                      if (REPO_LIST.length > 0 && this.purifiedRepos.size >= REPO_LIST.length && !this.questBeaten) {
+                        this.questBeaten = true;
+                        this.linkHp = this.linkMaxHp;
+                        this.linkMp = this.linkMaxMp;
+                        document.getElementById('hud-mp').textContent = `MP ${this.linkMp}/${this.linkMaxMp}`;
+                        document.getElementById('hud-zone-label').textContent = `★ NG+${this.ngPlusLevel} COMPLETE — TRIFORCE RESTORED! ★`;
+                        this.showBanner('QUEST COMPLETE! ALL REPOSITORIES PURIFIED!');
+                        const ngBtn = document.getElementById('ng-plus-btn');
+                        const ngBtn = document.getElementById('ng-plus-btn');
+                        if (ngBtn) ngBtn.classList.add('is-visible');
+                        setMinimizedGlobal(false);
+                      } else {
+                        this.showBanner(`${clearedRepoName.toUpperCase()} PURIFIED! (${this.purifiedRepos.size}/${REPO_LIST.length})`);
+                      }
+                    }
+
+                    this.owEnemies.forEach((e) => { e.setVisible(true); if (e.tag) e.tag.setVisible(true); });
+                    if (this.owEnemies.length < 3) {
+                      this.spawnOverworldEnemy(this.scale.width - 40, this.scale.height * (0.48 + Math.random() * 0.25));
+                    }
+
+                    const loginStage = document.getElementById('login-stage');
+                    if (!loginStage.classList.contains('is-minimized')) {
+                      loginStage.style.opacity = '1';
+                      loginStage.style.pointerEvents = 'none';
+                    }
+
+                    this.inBattle = false;
+                    wipe.classList.remove('is-active');
+                  }, 300);
+                }
+
+                update(time, delta) {
+                  const dt = delta / 1000, W = this.scale.width, H = this.scale.height;
+                  const isTyping = document.activeElement === document.getElementById('password-input');
+
+                  if (this.inBattle) {
+                    if (this.enemyHp <= 0) return;
+
+                    const wasReady = this.atb >= 100;
+                    this.atb = Math.min(100, this.atb + 38 * dt);
+                    document.getElementById('ff6-atb-fill').style.width = `${this.atb}%`;
+
+                    if (!wasReady && this.atb >= 100) {
+                      SnesAudio.playAtbReady();
+                      document.getElementById('ff6-log').textContent = 'ATB Ready! Choose a command (or auto-striking)...';
+                      if (this.manualTimer <= 0) {
+                        setTimeout(() => {
+                          if (this.inBattle && this.atb >= 100) this.executeBattleCommand('fight');
+                        }, 650);
+                      }
+                    }
+
+                    this.enemyAtb += (26 + this.ngPlusLevel * 4) * dt;
+                    if (this.enemyAtb >= 100) {
+                      this.enemyAtb = 0;
+                      SnesAudio.playHit();
+                      const edmg = 12 + Math.floor(Math.random() * 10);
+                      this.linkHp = Math.max(10, this.linkHp - edmg);
+                      document.getElementById('ff6-hp').textContent = `HP ${this.linkHp}/${this.linkMaxHp}`;
+                      this.tweens.add({ targets: this.battleEnemySprite, x: this.battleEnemySprite.x + 28, duration: 90, yoyo: true });
+                      this.spawnDamageNumber(this.battleLink.x, this.battleLink.y - 24, edmg, '#fb7185');
+                    }
+                    return;
+                  }
+
+                  const scrollSpd = 46 * dt;
+                  this.trees.forEach((t) => {
+                    t.x -= scrollSpd;
+                    if (t.x < -60) t.x = W + 60;
+                  });
+
+                  this.landmarks.forEach((lm) => {
+                    lm.gfx.x -= scrollSpd;
+                    lm.label.x = lm.gfx.x;
+                    if (!lm.announced && lm.gfx.x <= this.link.x) {
+                      lm.announced = true;
+                      const stageTag = (lm.repo && lm.repo.stage) ? `STAGE ${lm.repo.stage}: ` : '';
+                      document.getElementById('hud-zone-label').textContent = `— ${stageTag}${lm.name.toUpperCase()} —`;
+                      this.showBanner(`APPROACHING ${lm.name.toUpperCase()} (${lm.branch})`);
+                    }
+                    if (lm.gfx.x < -120) {
+                      lm.gfx.destroy();
+                      lm.label.destroy();
+                      Object.assign(lm, this.createRepoLandmark(W + 140, H * 0.28));
+                    }
+                  });
+
+                  this.bushes.forEach((b) => {
+                    b.x -= scrollSpd;
+                    if (b.x < -40) { b.x = W + 60; b.setVisible(true); }
+                    if (b.visible && this.sword.visible && Math.abs(b.x - this.sword.x) < 28 && Math.abs(b.y - this.sword.y) < 28) {
+                      b.setVisible(false);
+                      SnesAudio.playSword();
+                      const r = Math.random();
+                      const tex = r > 0.55 ? 'rupee_green' : (r > 0.30 ? 'rupee_blue' : (r > 0.12 ? 'heart_pickup' : 'magic_jar'));
+                      const drop = this.add.sprite(b.x, b.y, tex).setScale(1.4).setDepth(12);
+                      drop.kind = tex;
+                      this.overworldGroup.add(drop);
+                      this.pickups.push(drop);
+                    }
+                  });
+                  for (let i = this.pickups.length - 1; i >= 0; i--) {
+                    const p = this.pickups[i];
+                    p.x -= scrollSpd;
+                    if (Math.abs(p.x - this.link.x) < 26 && Math.abs(p.y - this.link.y) < 26) {
+                      SnesAudio.playRupee();
+                      if (p.kind === 'rupee_green' || p.kind === 'rupee_blue') {
+                        this.rupees += p.kind === 'rupee_blue' ? 5 : 1;
+                        document.getElementById('hud-rupees').textContent = `◆ ${String(this.rupees).padStart(3, '0')}`;
+                      } else if (p.kind === 'magic_jar') {
+                        this.linkMp = Math.min(this.linkMaxMp, this.linkMp + 10);
+                        document.getElementById('hud-mp').textContent = `MP ${this.linkMp}/${this.linkMaxMp}`;
+                      } else {
+                        this.hearts = Math.min(6, this.hearts + 1);
+                        document.getElementById('hud-hearts').textContent = '♥'.repeat(this.hearts) + '♡'.repeat(6 - this.hearts);
+                      }
+                      p.destroy();
+                      this.pickups.splice(i, 1);
+                    } else if (p.x < -30) {
+                      p.destroy();
+                      this.pickups.splice(i, 1);
+                    }
+                  }
+
+                  if (!isTyping && (this.cursors.left.isDown || this.cursors.right.isDown || this.cursors.up.isDown || this.cursors.down.isDown || this.swordKey.isDown)) {
+                    this.activateManual();
+                  }
+
+                  if (this.manualTimer > 0 && !isTyping) {
+                    this.manualTimer -= delta;
+                    if (this.manualTimer <= 0) document.getElementById('hud-mode').textContent = 'EXPLORE';
+                    const spd = 155 * dt;
+                    if (this.cursors.left.isDown) { this.link.x = Math.max(40, this.link.x - spd); this.link.setFlipX(true); }
+                    if (this.cursors.right.isDown) { this.link.x = Math.min(W - 40, this.link.x + spd); this.link.setFlipX(false); }
+                    if (this.cursors.up.isDown) { this.link.y = Math.max(H * 0.36, this.link.y - spd); }
+                    if (this.cursors.down.isDown) { this.link.y = Math.min(H * 0.84, this.link.y + spd); }
+                    if (Phaser.Input.Keyboard.JustDown(this.swordKey)) this.swingMasterSword();
+                  } else {
+                    this.link.setFlipX(false);
+                    this.link.x += ((W * 0.28 + Math.sin(time * 0.0014) * 38) - this.link.x) * 1.5 * dt;
+                    this.link.y += ((H * 0.62 + Math.cos(time * 0.0018) * 24) - this.link.y) * 1.5 * dt;
+                  }
+
+                  if (this.swordTimer > 0) {
+                    this.swordTimer -= delta;
+                    const dir = this.link.flipX ? -1 : 1;
+                    this.sword.setFlipX(this.link.flipX);
+                    this.sword.x = this.link.x + dir * 24;
+                    this.sword.y = this.link.y + 2;
+                    if (this.swordTimer <= 0) this.sword.setVisible(false);
+                  }
+
+                  const ngMult = 1 + (this.ngPlusLevel * 0.15);
+                  for (let i = this.owEnemies.length - 1; i >= 0; i--) {
+                    const e = this.owEnemies[i];
+                    e.x += (e.vx * ngMult - scrollSpd * 0.8) * dt;
+                    e.y += e.vy * ngMult * dt;
+                    if (e.y < H * 0.38 || e.y > H * 0.82) e.vy *= -1;
+                    if (e.tag) { e.tag.x = e.x; e.tag.y = e.y - 22; }
+
+                    if (Math.abs(e.x - this.link.x) < 28 && Math.abs(e.y - this.link.y) < 28) {
+                      this.startFF6Battle(e);
+                      break;
+                    }
+
+                    if (e.x < -50) {
+                      if (e.tag) e.tag.destroy();
+                      e.destroy();
+                      this.owEnemies.splice(i, 1);
+                      this.spawnOverworldEnemy(W + 40, H * (0.45 + Math.random() * 0.32));
+                    }
+                  }
+                }
+              }
+
+                fetch('{{CS_STATIC_BASE}}/src/browser/pages/static/repos.json', { cache: 'no-store' })
+                  .then((res) => (res.ok ? res.json() : null))
+                  .then((data) => {
+                    if (data && Array.isArray(data.repos)) REPO_LIST = data.repos;
+                  })
+                  .catch(() => {})
+                .finally(() => {
+                  new Phaser.Game({
+                    type: Phaser.AUTO, parent: 'phaser-game', transparent: true, pixelArt: true,
+                    scale: { mode: Phaser.Scale.RESIZE, width: window.innerWidth, height: window.innerHeight },
+                    scene: [HyruleFF6Scene]
+                  });
+                });
+
+              const loginStage = document.getElementById('login-stage');
+              const minBtn = document.getElementById('minimize-toggle');
+              const hamBtn = document.getElementById('hamburger-toggle');
+              const form = document.getElementById('login-form');
+              const submitBtn = document.getElementById('submit-btn');
+              const errMsg = document.getElementById('error-msg');
+              let submitting = false;
+
+              setMinimizedGlobal = (minimized) => {
+                loginStage.classList.toggle('is-minimized', minimized);
+                hamBtn.classList.toggle('is-visible', minimized);
+                if (minimized) {
+                  document.getElementById('password-input').blur();
+                } else {
+                  loginStage.style.opacity = '1';
+                }
+              };
+
+              minBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                setMinimizedGlobal(true);
+              });
+
+              hamBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                setMinimizedGlobal(false);
+              });
+
+              if (errMsg && errMsg.textContent.trim().length > 0) {
+                SnesAudio.playHit();
+                loginStage.classList.add('is-error');
+              }
+
+              form.addEventListener('submit', (e) => {
+                if (submitting) return;
+                e.preventDefault();
+                submitting = true;
+                submitBtn.disabled = true;
+                SnesAudio.playVictory();
+                triggerClearGlobal();
+                loginStage.classList.add('is-entering');
+                setTimeout(() => { form.submit(); }, 750);
+              });
+</script>
+</body>
+</html>

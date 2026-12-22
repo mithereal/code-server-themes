@@ -1,0 +1,84 @@
+{
+  "totalStages": 3,
+  "repos": [
+    {
+      "name": "dotfiles",
+      "zone": "town",
+      "zoneRank": 1,
+      "branch": "main",
+      "dirty": false,
+      "dirtyCount": 0,
+      "aheadCount": 0,
+      "enemies": [
+        {
+          "kind": "zombie",
+          "label": "main"
+        }
+      ],
+      "boss": {
+        "kind": "dragon",
+        "label": "GUARDIAN OF DOTFILES",
+        "hp": 4
+      },
+      "stage": 1
+    },
+    {
+      "name": "legacy-api",
+      "zone": "outworld",
+      "zoneRank": 2,
+      "branch": "develop",
+      "dirty": false,
+      "dirtyCount": 0,
+      "aheadCount": 0,
+      "enemies": [
+        {
+          "kind": "fishman",
+          "label": "legacy-api:stale"
+        },
+        {
+          "kind": "wolf",
+          "label": "develop"
+        }
+      ],
+      "boss": {
+        "kind": "dragon",
+        "label": "GUARDIAN OF LEGACY-API",
+        "hp": 4
+      },
+      "stage": 2
+    },
+    {
+      "name": "code-quest",
+      "zone": "castle",
+      "zoneRank": 3,
+      "branch": "feat/boss-rush",
+      "dirty": true,
+      "dirtyCount": 3,
+      "aheadCount": 2,
+      "enemies": [
+        {
+          "kind": "medusa",
+          "label": "game.ts"
+        },
+        {
+          "kind": "ghost",
+          "label": "repos.json"
+        },
+        {
+          "kind": "skeleton",
+          "label": "README.md"
+        },
+        {
+          "kind": "bat",
+          "label": "2 unpushed"
+        }
+      ],
+      "boss": {
+        "kind": "death",
+        "label": "GUARDIAN OF CODE-QUEST",
+        "hp": 8
+      },
+      "stage": 3
+    }
+  ]
+}

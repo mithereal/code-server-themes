@@ -1,0 +1,6 @@
+[Unit]
+Description=Rotate active Code-Quest login theme
+
+[Service]
+Type=oneshot
+ExecStart=%h/.config/code-server/custom-login/rotate-login.sh

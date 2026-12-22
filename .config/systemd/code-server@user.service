@@ -1,0 +1,10 @@
+[Service]
+ProtectHome=tmpfs
+BindPaths=/home/user /srv/shared-projects /run/user/1002
+ProtectSystem=strict
+ReadWritePaths=/home/code-server-user /srv/shared-projects /run/user/1002 /tmp /var/tmp
+BindReadOnlyPaths=/home/code-server-user/.config/code-server/custom-login/active-login.html:/usr/lib/code-server/src/browser/pages/login.html \
+  /home/code-server-user/.config/code-server/custom-login/assets/phaser.min.js:/usr/lib/code-server/src/browser/pages/static/phaser.min.js \
+  /home/code-server-user/.config/code-server/custom-login/repos.json:/usr/lib/code-server/src/browser/pages/static/repos.json \
+  /home/code-server-user/.config/code-server/custom-login/quote.json:/usr/lib/code-server/src/browser/pages/static/quote.json
+NoNewPrivileges=no
