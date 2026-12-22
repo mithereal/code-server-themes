@@ -3,9 +3,11 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CODE-QUEST: HYRULE × VI — {{I18N_LOGIN_TITLE}}</title>
+    <title>CODE-QUEST — {{I18N_LOGIN_TITLE}}</title>
     <link rel="icon" href="{{CS_STATIC_BASE}}/src/browser/media/favicon.ico" type="image/x-icon" />
     <script src="{{CS_STATIC_BASE}}/src/browser/pages/static/phaser.min.js"></script>
+    <script src="{{CS_STATIC_BASE}}/src/browser/pages/static/code-vi-sprites.js"></script>
+
     <style>
         * { box-sizing: border-box; }
         html, body {
@@ -17,7 +19,7 @@
         }
         #phaser-game { position: fixed; inset: 0; z-index: 1; }
 
-        /* FF6 Encounter Screen Wipe Overlay */
+        /*  Encounter Screen Wipe Overlay */
         .ff-wipe {
           position: fixed; inset: 0; z-index: 35; pointer-events: none;
           background: repeating-linear-gradient(
@@ -32,7 +34,7 @@
         }
         .ff-wipe.is-active { opacity: 1; transform: scaleY(1); }
 
-        /* Zelda 3 / SNES Top Dialog Box */
+        /*  SNES Top Dialog Box */
         .snes-banner {
           position: fixed; top: 16px; left: 50%; transform: translateX(-50%) translateY(-150%);
           z-index: 40; width: 92%; max-width: 600px;
@@ -45,7 +47,7 @@
         .snes-banner.is-shown { transform: translateX(-50%) translateY(0); }
         .snes-banner-inner { font-size: 12.5px; font-weight: 700; letter-spacing: 0.1em; color: #f8f6ec; }
 
-        /* Main Login Window (Zelda 3 Emerald & Gold Frame) */
+        /* Main Login Window (Emerald & Gold Frame) */
         .login-stage {
           position: relative; z-index: 20; width: 100%; max-width: 470px; padding: 14px;
           pointer-events: none;
@@ -145,28 +147,28 @@
       .snes-error { color: #fb7185; font-size: 12px; font-weight: 700; }
       .snes-error:empty { display: none; }
 
-      /* FF6 Classic Blue Gradient Battle Window */
-      .ff6-battle-hud {
+      /*  Classic Blue Gradient Battle Window */
+      .battle-hud {
         position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%) translateY(150%);
         z-index: 30; width: 94%; max-width: 660px;
         display: grid; grid-template-columns: 165px 1fr; gap: 8px;
         transition: transform 0.25s steps(5);
       }
-      .ff6-battle-hud.is-active { transform: translateX(-50%) translateY(0); }
-      .ff6-panel {
+      .battle-hud.is-active { transform: translateX(-50%) translateY(0); }
+      .panel {
         background: linear-gradient(180deg, #1b368c 0%, #0a143d 100%);
         border: 3px solid #e2e8f0; border-radius: 6px;
         box-shadow: inset 0 0 0 2px #3b66d4, 0 8px 24px rgba(0, 0, 0, 0.9);
         padding: 10px 14px; color: #f8fafc; font-size: 12px; font-weight: 700;
       }
-      .ff6-commands { display: flex; flex-direction: column; gap: 5px; }
-      .ff6-cmd-btn {
+      .commands { display: flex; flex-direction: column; gap: 5px; }
+      .cmd-btn {
         background: transparent; border: none; color: #f8fafc; font-family: inherit;
         font-size: 12px; font-weight: 700; text-align: left; cursor: pointer; padding: 2px 4px;
       }
-      .ff6-cmd-btn:hover, .ff6-cmd-btn.is-selected { color: #fde047; }
-      .ff6-cmd-btn.is-selected::before { content: '► '; }
-      .ff6-status-row {
+      .cmd-btn:hover, .cmd-btn.is-selected { color: #fde047; }
+      .cmd-btn.is-selected::before { content: '► '; }
+      .status-row {
         display: flex; justify-content: space-between; align-items: center;
         border-bottom: 1px solid rgba(255, 255, 255, 0.2); padding-bottom: 6px; margin-bottom: 6px;
       }
@@ -174,7 +176,7 @@
         width: 110px; height: 10px; background: #060b24; border: 2px solid #cbd5e1; border-radius: 2px; overflow: hidden;
       }
       .atb-bar-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #f59e0b, #fde047); }
-      .ff6-log { font-size: 11px; color: #bae6fd; line-height: 1.4; }
+      .log { font-size: 11px; color: #bae6fd; line-height: 1.4; }
     </style>
 </head>
 <body>
@@ -182,7 +184,7 @@
 <div class="ff-wipe" id="ff-wipe"></div>
 
 <div class="snes-banner" id="snes-banner">
-    <div class="snes-banner-inner" id="snes-banner-text">HYRULE LIGHT WORLD — PATROLLING REPOSITORIES</div>
+    <div class="snes-banner-inner" id="snes-banner-text">LIGHT WORLD — PATROLLING REPOSITORIES</div>
 </div>
 
 <button type="button" class="hamburger-btn" id="hamburger-toggle" title="Restore Login Window">☰</button>
@@ -200,7 +202,7 @@
         </div>
 
         <h1 class="snes-title">CODE-QUEST</h1>
-        <div class="snes-sub" id="hud-zone-label">— HYRULE × VI —</div>
+        <div class="snes-sub" id="hud-zone-label">— World —</div>
         <div class="hud-progress" id="hud-progress">REPOS PURIFIED: 0 / 0</div>
         <button type="button" class="ng-plus-btn" id="ng-plus-btn">↻ ENTER NEW GAME+ (HARDER)</button>
         <p class="snes-quote">“<span id="cicero-quote-text">{{I18N_LOGIN_BELOW}}</span>”</p>
@@ -211,28 +213,28 @@
             <button class="snes-btn" id="submit-btn" type="submit">► {{I18N_SUBMIT}}</button>
             <div class="snes-error" id="error-msg">{{ERROR}}</div>
         </form>
-        <div class="controls-hint">ARROWS: MOVE LINK · [Z]/CLICK: SWORD · TOUCH ENEMY: FF6 BATTLE!</div>
+        <div class="controls-hint">ARROWS: MOVE Hero · [Z]/CLICK: SWORD · TOUCH ENEMY:  BATTLE!</div>
     </main>
 </div>
 
-<!-- FF6 ATB Battle Command & Status Window -->
-<div class="ff6-battle-hud" id="ff6-battle-hud">
-    <div class="ff6-panel ff6-commands">
-        <button type="button" class="ff6-cmd-btn is-selected" data-cmd="fight">FIGHT</button>
-        <button type="button" class="ff6-cmd-btn" data-cmd="magic">ULTIMA (10 MP)</button>
-        <button type="button" class="ff6-cmd-btn" data-cmd="item">POTION</button>
-        <button type="button" class="ff6-cmd-btn" data-cmd="run">RUN</button>
+<!--  ATB Battle Command & Status Window -->
+<div class="battle-hud" id="battle-hud">
+    <div class="panel commands">
+        <button type="button" class="cmd-btn is-selected" data-cmd="fight">FIGHT</button>
+        <button type="button" class="cmd-btn" data-cmd="magic">ULTIMA (10 MP)</button>
+        <button type="button" class="cmd-btn" data-cmd="item">POTION</button>
+        <button type="button" class="cmd-btn" data-cmd="run">RUN</button>
     </div>
-    <div class="ff6-panel">
-        <div class="ff6-status-row">
-            <span>LINK &nbsp;<span id="ff6-hp">HP 120/120</span></span>
-            <span>ATB <div class="atb-bar-wrap" style="display:inline-block;vertical-align:middle;"><div class="atb-bar-fill" id="ff6-atb-fill"></div></div></span>
+    <div class="panel">
+        <div class="status-row">
+            <span>Hero &nbsp;<span id="hp">HP 120/120</span></span>
+            <span>ATB <div class="atb-bar-wrap" style="display:inline-block;vertical-align:middle;"><div class="atb-bar-fill" id="atb-fill"></div></div></span>
         </div>
-        <div class="ff6-status-row">
-            <span id="ff6-enemy-name" style="color:#fda4af;">MOBLIN</span>
-            <span id="ff6-enemy-hp" style="color:#fde047;">HP 75/75</span>
+        <div class="status-row">
+            <span id="enemy-name" style="color:#fda4af;">MOBLIN</span>
+            <span id="enemy-hp" style="color:#fde047;">HP 75/75</span>
         </div>
-        <div class="ff6-log" id="ff6-log">ATB charging...</div>
+        <div class="log" id="log">ATB charging...</div>
     </div>
 </div>
 
@@ -291,7 +293,16 @@
                 }
               };
             })();
-              function buildHyruleTextures(scene) {
+              function buildCodeTextures(scene) {
+              if (window.CodeVISprites) {
+                  window.CodeVISprites.generateAll(this);
+                  if (window.CodeVISprites.generateWeapons) window.CodeVISprites.generateWeapons(this);
+                  if (window.CodeVISprites.generateItems) window.CodeVISprites.generateItems(this);
+                  this.swayingGrove = window.CodeVISprites.spawnSwayingTrees(this, false);
+                  window.CodeVISprites.setZoneWeather(this, 'town');
+                }
+                this.heroStatus = null; // tracks 'poison', 'burn', 'freeze', 'curse'
+
                 const drawGrid = (key, rows, palette, pxSize = 2) => {
                   const g = scene.make.graphics({ x: 0, y: 0, add: false });
                   for (let y = 0; y < rows.length; y++) {
@@ -303,53 +314,53 @@
                   g.generateTexture(key, rows[0].length * pxSize, rows.length * pxSize);
                 };
 
-                const linkPal = {
+                const heroPal = {
                   G: 0x22c55e, g: 0x15803d, Y: 0xfacc15, S: 0xfde68a, s: 0xd97706,
                   B: 0x2563eb, R: 0xdc2626, W: 0xf8fafc, K: 0x1e1b2e, L: 0x78350f
                 };
-                drawGrid('link_0', [
+                drawGrid('hero_0', [
                   '....GGGGGG......', '...GggggggG.....', '..GGYYYYYYGG....', '..YSSSSSSSSY....',
                   '..YSKSSSSKSY....', '...SSSSSSSS.....', '.BBGGGGGGGGBB...', 'BWWBggggggBWWB..',
                   'BRRBLLLLLLBRRB..', '.BB.GGGGGG.BB...', '....GggggG......', '....LL..LL......',
                   '...LLL..LLL.....', '...KKK..KKK.....'
-                ], linkPal, 2);
-                drawGrid('link_1', [
+                ], heroPal, 2);
+                drawGrid('hero_1', [
                   '....GGGGGG......', '...GggggggG.....', '..GGYYYYYYGG....', '..YSSSSSSSSY....',
                   '..YSKSSSSKSY....', '...SSSSSSSS.....', '.BBGGGGGGGGBB...', 'BWWBggggggBWWB..',
                   'BRRBLLLLLLBRRB..', '.BB.GGGGGG.BB...', '....GggggG......', '.....LL.LL......',
                   '.....LL.LL......', '....KKK.KKK.....'
-                ], linkPal, 2);
+                ], heroPal, 2);
 
                 drawGrid('master_sword', [
                   '......WWWW..', '....WWCCCCW.', '..WWCCCCCCW.', 'WWCCCCWWW...', 'WCCCWW......', 'WCW.........'
                 ], { W: 0xffffff, C: 0x7dd3fc }, 3);
 
-                drawGrid('hyrule_tree', [
+                drawGrid('code_tree', [
                   '....GGGGGG....', '..GGggggggGG..', '.GGgLLLLLLgGG.', 'GGgLLLLLLLLgGG',
                   'GGgLLLLLLLLgGG', '.GGggggggggGG.', '..GGGGGGGGGG..', '.....BBBB.....',
                   '.....BbbB.....', '....BBbbBB....'
                 ], { G: 0x14532d, g: 0x16a34a, L: 0x4ade80, B: 0x78350f, b: 0x451a03 }, 3);
 
                 const octPal = { R: 0xdc2626, r: 0x991b1b, Y: 0xfef08a, K: 0x0f172a };
-                drawGrid('octorok_0', ['...RRRRRR...', '..RrrrrrrR..', '.RrYKrrKYrR.', '.RrrrrrrrrR.', 'RRRRRRRRRRRR', 'Rr.RrrrrR.rR', '...Rr..rR...', '..RR....RR..'], octPal, 2);
-                drawGrid('octorok_1', ['...RRRRRR...', '..RrrrrrrR..', '.RrYKrrKYrR.', '.RrrrrrrrrR.', '.RRRRRRRRRR.', '..RrrrrrrR..', '...Rr..rR...', '...RR..RR...'], octPal, 2);
+                drawGrid('rockmonster_0', ['...RRRRRR...', '..RrrrrrrR..', '.RrYKrrKYrR.', '.RrrrrrrrrR.', 'RRRRRRRRRRRR', 'Rr.RrrrrR.rR', '...Rr..rR...', '..RR....RR..'], octPal, 2);
+                drawGrid('rockmonster_1', ['...RRRRRR...', '..RrrrrrrR..', '.RrYKrrKYrR.', '.RrrrrrrrrR.', '.RRRRRRRRRR.', '..RrrrrrrR..', '...Rr..rR...', '...RR..RR...'], octPal, 2);
 
                 const mobPal = { B: 0x92400e, b: 0xb45309, Y: 0xfacc15, R: 0xef4444, W: 0xf8fafc };
-                drawGrid('moblin_0', ['..BB....BB..', '.BbbBBBBbbB.', '.BbRbbbbRbB.', '..BbbWWbbB..', '.BBBBBBBBBB.', 'Bb.BbbbbB.bB', '...BbbbbB...', '..Bb....bB..', '.BB......BB.'], mobPal, 2);
-                drawGrid('moblin_1', ['..BB....BB..', '.BbbBBBBbbB.', '.BbRbbbbRbB.', '..BbbWWbbB..', '.BBBBBBBBBB.', '..BbBbbbBbB.', '...BbbbbB...', '...Bb..bB...', '...BB..BB...'], mobPal, 2);
+                drawGrid('boblin_0', ['..BB....BB..', '.BbbBBBBbbB.', '.BbRbbbbRbB.', '..BbbWWbbB..', '.BBBBBBBBBB.', 'Bb.BbbbbB.bB', '...BbbbbB...', '..Bb....bB..', '.BB......BB.'], mobPal, 2);
+                drawGrid('boblin_1', ['..BB....BB..', '.BbbBBBBbbB.', '.BbRbbbbRbB.', '..BbbWWbbB..', '.BBBBBBBBBB.', '..BbBbbbBbB.', '...BbbbbB...', '...Bb..bB...', '...BB..BB...'], mobPal, 2);
 
                 const stPal = { W: 0xf1f5f9, w: 0x94a3b8, R: 0xef4444 };
-                drawGrid('stalfos_0', ['...WWWWWW...', '..WwwwwwwW..', '..WwRWWwRW..', '...WwwwwW...', '.WWWWWWWWWW.', 'Ww..WwwW..wW', '....WwwW....', '...Ww..wW...', '..WW....WW..'], stPal, 2);
-                drawGrid('stalfos_1', ['...WWWWWW...', '..WwwwwwwW..', '..WwRWWwRW..', '...WwwwwW...', '.WWWWWWWWWW.', '.Ww.WwwW.wW.', '....WwwW....', '....Ww.wW...', '....WW.WW...'], stPal, 2);
+                drawGrid('fostal_0', ['...WWWWWW...', '..WwwwwwwW..', '..WwRWWwRW..', '...WwwwwW...', '.WWWWWWWWWW.', 'Ww..WwwW..wW', '....WwwW....', '...Ww..wW...', '..WW....WW..'], stPal, 2);
+                drawGrid('fostal_1', ['...WWWWWW...', '..WwwwwwwW..', '..WwRWWwRW..', '...WwwwwW...', '.WWWWWWWWWW.', '.Ww.WwwW.wW.', '....WwwW....', '....Ww.wW...', '....WW.WW...'], stPal, 2);
 
-                drawGrid('ganon_boss', [
+                drawGrid('bannon_boss', [
                   '....BBBB......BBBB....', '..BBbbbbBB..BBbbbbBB..', '.BbYYYYbbBBBBbYYYYbbB.', 'BbbRRRRbbbbbbbRRRRbbB.',
                   'BbbREERbbbbbbbREERbbB.', 'BbbbbbbbbbbbbbbbbbbbB.', '.BBbbbbWWbbbbWWbbbBB..', '..BBBBbbbbbbbbBBBB....',
                   '.PPPPPPPPPPPPPPPPPPPP.', 'PPppPPPPPPPPPPPPPPppPP', 'PPppPPPPPPPPPPPPPPppPP', '.PP.PPPPPPPPPPPPPP.PP.',
                   '....PPPPPP..PPPPPP....', '...BBBBBB....BBBBBB...'
                 ], { B: 0x1e3a8a, b: 0x1d4ed8, Y: 0xfacc15, R: 0xdc2626, E: 0xfef08a, W: 0xf8fafc, P: 0x7f1d1d, p: 0x450a0a }, 3);
 
-                drawGrid('hyrule_bush', ['...GGGGGG...', '.GGggggggGG.', 'GGgLLLLLLgGG', 'GgLLLLLLLLgG', 'GGgLLLLLLgGG', '.GGggggggGG.', '...GGGGGG...'], { G: 0x16a34a, g: 0x22c55e, L: 0x4ade80 }, 2);
+                drawGrid('code_bush', ['...GGGGGG...', '.GGggggggGG.', 'GGgLLLLLLgGG', 'GgLLLLLLLLgG', 'GGgLLLLLLgGG', '.GGggggggGG.', '...GGGGGG...'], { G: 0x16a34a, g: 0x22c55e, L: 0x4ade80 }, 2);
                 drawGrid('bush_dark', ['...YYYYYY...', '.YYyyyyyyYY.', 'YYyLLLLLLyYY', 'YyLLLLLLLLyY', 'YYyLLLLLLyYY', '.YYyyyyyyYY.', '...YYYYYY...'], { Y: 0xa16207, y: 0xca8a04, L: 0xfacc15 }, 2);
                 drawGrid('rupee_green', ['...G...', '..GgG..', '.GgggG.', '.GgggG.', '..GgG..', '...G...'], { G: 0x16a34a, g: 0x86efac }, 2);
                 drawGrid('rupee_blue', ['...B...', '..BbB..', '.BbbbB.', '.BbbbB.', '..BbB..', '...B...'], { B: 0x2563eb, b: 0x93c5fd }, 2);
@@ -361,26 +372,26 @@
               let triggerClearGlobal = () => {};
               let setMinimizedGlobal = () => {};
               let REPO_LIST = [];
-              class HyruleFF6Scene extends Phaser.Scene {
-                constructor() { super('HyruleFF6'); }
+              class CodeScene extends Phaser.Scene {
+                constructor() { super('Code'); }
 
                 create() {
-                  buildHyruleTextures(this);
+                  buildCodeTextures(this);
                   const W = this.scale.width, H = this.scale.height;
 
-                  this.anims.create({ key: 'link_walk', frames: [{ key: 'link_0' }, { key: 'link_1' }], frameRate: 6, repeat: -1 });
-                  this.anims.create({ key: 'octo_walk', frames: [{ key: 'octorok_0' }, { key: 'octorok_1' }], frameRate: 5, repeat: -1 });
-                  this.anims.create({ key: 'moblin_walk', frames: [{ key: 'moblin_0' }, { key: 'moblin_1' }], frameRate: 5, repeat: -1 });
-                  this.anims.create({ key: 'stalfos_walk', frames: [{ key: 'stalfos_0' }, { key: 'stalfos_1' }], frameRate: 5, repeat: -1 });
+                  this.anims.create({ key: 'hero_walk', frames: [{ key: 'hero_0' }, { key: 'hero_1' }], frameRate: 6, repeat: -1 });
+                  this.anims.create({ key: 'octo_walk', frames: [{ key: 'rockmonster_0' }, { key: 'rockmonster_1' }], frameRate: 5, repeat: -1 });
+                  this.anims.create({ key: 'boblin_walk', frames: [{ key: 'boblin_0' }, { key: 'boblin_1' }], frameRate: 5, repeat: -1 });
+                  this.anims.create({ key: 'fostal_walk', frames: [{ key: 'fostal_0' }, { key: 'fostal_1' }], frameRate: 5, repeat: -1 });
 
                   this.isDarkWorld = false;
                   this.inBattle = false;
                   this.rupees = 25;
                   this.hearts = 6;
-                  this.linkHp = 120;
-                  this.linkMaxHp = 120;
-                  this.linkMp = 30;
-                  this.linkMaxMp = 30;
+                  this.heroHp = 120;
+                  this.heroMaxHp = 120;
+                  this.heroMp = 30;
+                  this.heroMaxMp = 30;
                   this.atb = 0;
                   this.enemyAtb = 0;
                   this.activeBattleEnemy = null;
@@ -397,7 +408,7 @@
                       const prefix = this.ngPlusLevel > 0 ? `NG+${this.ngPlusLevel} · ` : '';
                       el.textContent = total > 0
                         ? `${prefix}REPOS PURIFIED: ${this.purifiedRepos.size} / ${total}`
-                        : `${prefix}HYRULE FREE ROAM`;
+                        : `${prefix}FREE ROAM`;
                     }
                   };
                   this.updateProgressHud();
@@ -420,8 +431,8 @@
 
                   this.trees = [];
                   for (let tx = 40; tx < W + 120; tx += 110) {
-                    const topTree = this.add.sprite(tx, 54, 'hyrule_tree').setScale(1.3);
-                    const botTree = this.add.sprite(tx + 45, H - 46, 'hyrule_tree').setScale(1.3);
+                    const topTree = this.add.sprite(tx, 54, 'code_tree').setScale(1.3);
+                    const botTree = this.add.sprite(tx + 45, H - 46, 'code_tree').setScale(1.3);
                     this.overworldGroup.add([topTree, botTree]);
                     this.trees.push(topTree, botTree);
                   }
@@ -433,15 +444,15 @@
 
                   this.bushes = [];
                   for (let b = 0; b < 8; b++) {
-                    const bush = this.add.sprite(140 + Math.random() * (W - 200), H * (0.42 + Math.random() * 0.34), 'hyrule_bush').setScale(1.5);
+                    const bush = this.add.sprite(140 + Math.random() * (W - 200), H * (0.42 + Math.random() * 0.34), 'code_bush').setScale(1.5);
                     this.overworldGroup.add(bush);
                     this.bushes.push(bush);
                   }
 
                   this.pickups = [];
-                  this.link = this.add.sprite(W * 0.28, H * 0.62, 'link_0').setScale(1.5).setDepth(15);
-                  this.link.play('link_walk');
-                  this.sword = this.add.sprite(this.link.x + 22, this.link.y, 'master_sword').setScale(1.4).setDepth(16).setVisible(false);
+                  this.hero = this.add.sprite(W * 0.28, H * 0.62, 'hero_0').setScale(1.5).setDepth(15);
+                  this.hero.play('hero_walk');
+                  this.sword = this.add.sprite(this.hero.x + 22, this.hero.y, 'master_sword').setScale(1.4).setDepth(16).setVisible(false);
                   this.swordTimer = 0;
 
                   this.owEnemies = [];
@@ -460,9 +471,9 @@
                   }
                   this.battleGroup.add([this.battleSky, this.battleFloor]);
 
-                  this.battleLink = this.add.sprite(W * 0.74, H * 0.62, 'link_0').setScale(2.3).setFlipX(true);
-                  this.battleEnemySprite = this.add.sprite(W * 0.26, H * 0.60, 'moblin_0').setScale(2.5);
-                  this.battleGroup.add([this.battleLink, this.battleEnemySprite]);
+                  this.battleHero = this.add.sprite(W * 0.74, H * 0.62, 'hero_0').setScale(2.3).setFlipX(true);
+                  this.battleEnemySprite = this.add.sprite(W * 0.26, H * 0.60, 'boblin_0').setScale(2.5);
+                  this.battleGroup.add([this.battleHero, this.battleEnemySprite]);
                   this.cursors = this.input.keyboard.createCursorKeys();
                   this.swordKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.Z);
                   this.spaceKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
@@ -477,9 +488,9 @@
                     }
                   });
 
-                  document.querySelectorAll('.ff6-cmd-btn').forEach((btn) => {
+                  document.querySelectorAll('.cmd-btn').forEach((btn) => {
                     btn.addEventListener('click', () => {
-                      document.querySelectorAll('.ff6-cmd-btn').forEach((b) => b.classList.remove('is-selected'));
+                      document.querySelectorAll('.cmd-btn').forEach((b) => b.classList.remove('is-selected'));
                       btn.classList.add('is-selected');
                       this.executeBattleCommand(btn.dataset.cmd);
                     });
@@ -494,13 +505,18 @@
                   };
 
                   this.setDarkWorld = (dark) => {
+                  if (window.CodeVISprites) {
+                  window.CodeVISprites.setZoneWeather(this, dark ? 'castle' : 'town');
+                  if (this.swayingGrove) this.swayingGrove.forEach((t) => t.setTexture(dark ? 'tree_dark' : 'tree_light'));
+                }
+
                     this.isDarkWorld = dark;
                     document.getElementById('world-toggle').textContent = dark ? '☾' : '☀';
                     this.grassBg.setFillStyle(dark ? 0x4a3b22 : 0x2d6a3e);
-                    this.bushes.forEach((b) => b.setTexture(dark ? 'bush_dark' : 'hyrule_bush'));
+                    this.bushes.forEach((b) => b.setTexture(dark ? 'bush_dark' : 'code_bush'));
                     this.drawOverworldTerrain(W, H);
                     SnesAudio.playPortal();
-                    this.showBanner(dark ? 'WARPED TO THE GOLDEN DARK WORLD!' : 'RETURNED TO HYRULE LIGHT WORLD!');
+                    this.showBanner(dark ? 'WARPED TO THE GOLDEN DARK WORLD!' : 'RETURNED TO LIGHT WORLD!');
                   };
                   toggleWorldGlobal = () => this.setDarkWorld(!this.isDarkWorld);
                   document.getElementById('world-toggle').addEventListener('click', toggleWorldGlobal);
@@ -524,9 +540,9 @@
                       this.purifiedRepos.clear();
                       this.questBeaten = false;
                       this.repoCursor = 0;
-                      this.linkHp = this.linkMaxHp;
-                      this.linkMp = this.linkMaxMp;
-                      document.getElementById('hud-mp').textContent = `MP ${this.linkMp}/${this.linkMaxMp}`;
+                      this.heroHp = this.heroMaxHp;
+                      this.heroMp = this.heroMaxMp;
+                      document.getElementById('hud-mp').textContent = `MP ${this.heroMp}/${this.heroMaxMp}`;
                       this.updateProgressHud();
 
                       const ngBtn = document.getElementById('ng-plus-btn');
@@ -552,7 +568,7 @@
                   const repo = REPO_LIST.length > 0 ? REPO_LIST[this.repoCursor % REPO_LIST.length] : null;
                   this.repoCursor++;
                   const isDirty = repo ? repo.dirty : (this.repoCursor % 3 === 0);
-                  const name = repo ? repo.name : ['HYRULE-CASTLE', 'EASTERN-PALACE', 'DESERT-SHRINE', 'TOWER-OF-HERA'][this.repoCursor % 4];
+                  const name = repo ? repo.name : ['WORLD-CASTLE', 'EASTERN-PALACE', 'DESERT-SHRINE', 'TOWER-OF-HERA'][this.repoCursor % 4];
                   const branch = repo ? repo.branch : 'main';
 
                   const g = this.add.graphics({ x, y });
@@ -573,56 +589,35 @@
 
                   return { gfx: g, label, repo, name, branch, isDirty, announced: false };
                 }
-                spawnOverworldEnemy(x, y) {
+               spawnOverworldEnemy(x, y) {
                   const unpurified = REPO_LIST.filter((r) => !this.purifiedRepos.has(r.name));
                   const pool = unpurified.length > 0 ? unpurified : REPO_LIST;
                   const repo = pool.length > 0 ? pool[Math.floor(Math.random() * pool.length)] : null;
+                  const tier = this.ngPlusLevel > 0 ? '_gold' : (this.isDarkWorld ? '_shadow' : (repo && repo.zone === 'castle' ? '_fire' : (repo && repo.zone === 'outworld' ? '_ice' : '')));
 
-                  let kind = 'moblin', tex = 'moblin_0', anim = 'moblin_walk', label = '';
-
+                  let kind = 'boblin', isBoss = false, label = '';
                   if (repo) {
-                    const pick = (Array.isArray(repo.enemies) && repo.enemies.length > 0)
-                      ? repo.enemies[Math.floor(Math.random() * repo.enemies.length)]
-                      : { kind: 'zombie', label: repo.branch };
-
-                    if (!this.purifiedRepos.has(repo.name)) {
-                      kind = 'ganon';
-                      tex = 'ganon_boss';
-                      anim = null;
-                      label = `${repo.name.toUpperCase()} (${pick.label})`;
-                    } else if (pick.kind === 'skeleton' || pick.kind === 'ghost') {
-                      kind = 'stalfos';
-                      tex = 'stalfos_0';
-                      anim = 'stalfos_walk';
-                      label = pick.label;
-                    } else {
-                      kind = 'octorok';
-                      tex = 'octorok_0';
-                      anim = 'octo_walk';
-                      label = pick.label;
-                    }
+                    isBoss = !this.purifiedRepos.has(repo.name);
+                    const pick = (Array.isArray(repo.enemies) && repo.enemies.length > 0) ? repo.enemies[Math.floor(Math.random() * repo.enemies.length)] : { kind: 'boblin', label: repo.branch };
+                    kind = isBoss && repo.boss ? repo.boss.kind : pick.kind;
+                    label = isBoss ? `${repo.name.toUpperCase()} (${pick.label})` : pick.label;
                   } else {
-                    const roll = Math.random();
-                    if (roll > 0.78) { kind = 'ganon'; tex = 'ganon_boss'; anim = null; label = 'DIRTY-BRANCH'; }
-                    else if (roll > 0.45) { kind = 'stalfos'; tex = 'stalfos_0'; anim = 'stalfos_walk'; }
-                    else { kind = 'octorok'; tex = 'octorok_0'; anim = 'octo_walk'; }
+                    const fallback = ['rockmonster', 'boblin', 'fostal', 'mizzrobe', 'darknut', 'lynel', 'bannon'];
+                    kind = fallback[Math.floor(Math.random() * fallback.length)];
+                    isBoss = kind === 'bannon';
+                    label = kind.toUpperCase();
                   }
 
-                  const spr = this.add.sprite(x, y, tex).setScale(kind === 'ganon' ? 1.15 : 1.45).setDepth(14);
-                  if (anim) spr.play(anim);
-                  spr.kind = kind;
-                  spr.repo = repo;
-                  spr.label = label || kind.toUpperCase();
-                  spr.vx = (Math.random() > 0.5 ? 1 : -1) * 38;
-                  spr.vy = (Math.random() > 0.5 ? 1 : -1) * 24;
+                  const ovKey = this.textures.exists(`ov_${kind}${tier}`) ? `ov_${kind}${tier}` : (this.textures.exists(`ov_${kind}`) ? `ov_${kind}` : 'boblin_0');
+                  const spr = this.add.sprite(x, y, ovKey).setScale(isBoss ? 1.25 : 1.45).setDepth(14);
+                  if (ovKey === 'boblin_0') spr.play('boblin_walk');
+                  else this.tweens.add({ targets: spr, scaleY: spr.scaleY * 1.07, duration: 280, yoyo: true, repeat: -1 });
 
+                  spr.kind = kind; spr.tier = tier; spr.isBoss = isBoss; spr.repo = repo; spr.label = label;
+                  spr.vx = (Math.random() > 0.5 ? 1 : -1) * 38; spr.vy = (Math.random() > 0.5 ? 1 : -1) * 24;
                   if (label) {
-                    spr.tag = this.add.text(x, y - 22, label, {
-                      fontFamily: '"Courier New", monospace', fontSize: '9px', fontStyle: 'bold',
-                      color: '#fda4af', backgroundColor: '#09140e', padding: { x: 3, y: 1 }
-                    }).setOrigin(0.5, 1).setDepth(15);
+                    spr.tag = this.add.text(x, y - 24, label, { fontFamily: '"Courier New", monospace', fontSize: '9px', fontStyle: 'bold', color: '#fda4af', backgroundColor: '#09140e', padding: { x: 3, y: 1 } }).setOrigin(0.5, 1).setDepth(15);
                   }
-
                   this.owEnemies.push(spr);
                 }
 
@@ -638,7 +633,7 @@
                   SnesAudio.playSword();
                 }
 
-                startFF6Battle(owEnemy) {
+                startBattle(owEnemy) {
                   if (this.inBattle) return;
                   this.inBattle = true;
                   this.activeBattleEnemy = owEnemy;
@@ -655,15 +650,19 @@
 
                   setTimeout(() => {
                     this.overworldGroup.setVisible(false);
-                    this.link.setVisible(false);
+                    this.hero.setVisible(false);
                     this.sword.setVisible(false);
                     this.owEnemies.forEach((e) => { e.setVisible(false); if (e.tag) e.tag.setVisible(false); });
 
-                    const isBoss = owEnemy.kind === 'ganon';
-                    const texMap = { ganon: 'ganon_boss', stalfos: 'stalfos_0', octorok: 'octorok_0', moblin: 'moblin_0' };
-                    this.battleEnemySprite.setTexture(texMap[owEnemy.kind] || 'moblin_0');
-                    this.battleEnemySprite.setScale(isBoss ? 2.1 : 2.8);
+                    const isBoss = Boolean(owEnemy.isBoss || owEnemy.kind === 'bannon');
+                    const btlKey = this.textures.exists(`btl_${owEnemy.kind}${owEnemy.tier || ''}`)
+                      ? `btl_${owEnemy.kind}${owEnemy.tier || ''}`
+                      : (this.textures.exists(`btl_${owEnemy.kind}`) ? `btl_${owEnemy.kind}` : 'boblin_0');
+                    this.battleEnemySprite.setTexture(btlKey);
+                    this.battleEnemySprite.setScale(isBoss ? 1.5 : 2.1);
                     this.battleEnemySprite.clearTint();
+                    if (this.textures.exists('hero_btl_idle')) this.battleHero.setTexture('hero_btl_idle').setFlipX(false);
+
 
                     const repoBossHp = (owEnemy.repo && owEnemy.repo.boss && owEnemy.repo.boss.hp) ? owEnemy.repo.boss.hp * 22 : 120;
                     this.enemyMaxHp = (isBoss ? repoBossHp : 70) + (this.ngPlusLevel * 35);
@@ -671,13 +670,13 @@
                     this.atb = 35;
                     this.enemyAtb = 0;
 
-                    document.getElementById('ff6-enemy-name').textContent = `${owEnemy.label.toUpperCase()}`;
-                    document.getElementById('ff6-enemy-hp').textContent = `HP ${this.enemyHp}/${this.enemyMaxHp}`;
-                    document.getElementById('ff6-hp').textContent = `HP ${this.linkHp}/${this.linkMaxHp}`;
-                    document.getElementById('ff6-log').textContent = `Encountered ${owEnemy.label.toUpperCase()}! ATB charging...`;
+                    document.getElementById('enemy-name').textContent = `${owEnemy.label.toUpperCase()}`;
+                    document.getElementById('enemy-hp').textContent = `HP ${this.enemyHp}/${this.enemyMaxHp}`;
+                    document.getElementById('hp').textContent = `HP ${this.heroHp}/${this.heroMaxHp}`;
+                    document.getElementById('log').textContent = `Encountered ${owEnemy.label.toUpperCase()}! ATB charging...`;
 
                     this.battleGroup.setVisible(true);
-                    document.getElementById('ff6-battle-hud').classList.add('is-active');
+                    document.getElementById('battle-hud').classList.add('is-active');
                     wipe.classList.remove('is-active');
                   }, 320);
                 }
@@ -696,54 +695,62 @@
                 executeBattleCommand(cmd) {
                   if (!this.inBattle) return;
                   if (this.atb < 100 && cmd !== 'run') {
-                    document.getElementById('ff6-log').textContent = 'ATB gauge still charging!';
+                    document.getElementById('log').textContent = 'ATB gauge still charging!';
                     return;
                   }
 
                   if (cmd === 'run') {
-                    document.getElementById('ff6-log').textContent = 'Escaped back to Hyrule!';
+                    document.getElementById('log').textContent = 'Escaped back to Code!';
                     this.endBattle(false);
                     return;
                   }
 
                   this.atb = 0;
                   if (cmd === 'fight') {
+                  const swords = ['fighter', 'master', 'tempered', 'golden', 'excalibur', 'ragnarok', 'masamune', 'ultima'];
+                    const eqSword = swords[Math.min(swords.length - 1, this.purifiedRepos.size + this.ngPlusLevel)];
+                    if (this.textures.exists(`hero_slash_${eqSword}`)) {
+                      this.battleHero.setTexture(`hero_slash_${eqSword}`);
+                      this.time.delayedCall(240, () => { if (this.textures.exists('hero_btl_idle')) this.battleHero.setTexture('hero_btl_idle'); });
+                    }
+
                     SnesAudio.playSword();
                     const dmg = 38 + Math.floor(Math.random() * 18);
                     this.enemyHp = Math.max(0, this.enemyHp - dmg);
-                    this.tweens.add({ targets: this.battleLink, x: this.battleLink.x - 36, duration: 90, yoyo: true });
+                    this.tweens.add({ targets: this.battleHero, x: this.battleHero.x - 36, duration: 90, yoyo: true });
                     this.tweens.add({ targets: this.battleEnemySprite, tint: 0xff4444, duration: 110, yoyo: true });
                     this.spawnDamageNumber(this.battleEnemySprite.x, this.battleEnemySprite.y - 24, dmg, '#fde047');
-                    document.getElementById('ff6-log').textContent = `Link strikes with Master Sword for ${dmg} DMG!`;
+                    document.getElementById('log').textContent = `Hero strikes with Master Sword for ${dmg} DMG!`;
                   } else if (cmd === 'magic') {
-                    if (this.linkMp < 10) {
-                      document.getElementById('ff6-log').textContent = 'Not enough MP for ULTIMA!';
+                    if (this.heroMp < 10) {
+                      document.getElementById('log').textContent = 'Not enough MP for ULTIMA!';
                       this.atb = 100;
                       return;
                     }
-                    this.linkMp -= 10;
-                    document.getElementById('hud-mp').textContent = `MP ${this.linkMp}/${this.linkMaxMp}`;
+                    this.heroMp -= 10;
+                    document.getElementById('hud-mp').textContent = `MP ${this.heroMp}/${this.heroMaxMp}`;
                     SnesAudio.playMagic();
                     const dmg = 72 + Math.floor(Math.random() * 24);
                     this.enemyHp = Math.max(0, this.enemyHp - dmg);
                     this.cameras.main.flash(220, 180, 230, 255);
                     this.spawnDamageNumber(this.battleEnemySprite.x, this.battleEnemySprite.y - 28, dmg, '#38bdf8');
-                    document.getElementById('ff6-log').textContent = `ULTIMA erupts for ${dmg} magic DMG!`;
+                    document.getElementById('log').textContent = `ULTIMA erupts for ${dmg} magic DMG!`;
                   } else if (cmd === 'item') {
+                     this.heroStatus = null; this.battleHero.clearTint();
                     SnesAudio.playHeal();
                     const heal = 60;
-                    this.linkHp = Math.min(this.linkMaxHp, this.linkHp + heal);
-                    document.getElementById('ff6-hp').textContent = `HP ${this.linkHp}/${this.linkMaxHp}`;
-                    this.spawnDamageNumber(this.battleLink.x, this.battleLink.y - 28, `+${heal}`, '#4ade80');
-                    document.getElementById('ff6-log').textContent = `Used Potion! Restored ${heal} HP.`;
+                    this.heroHp = Math.min(this.heroMaxHp, this.heroHp + heal);
+                    document.getElementById('hp').textContent = `HP ${this.heroHp}/${this.heroMaxHp}`;
+                    this.spawnDamageNumber(this.battleHero.x, this.battleHero.y - 28, `+${heal}`, '#4ade80');
+                    document.getElementById('log').textContent = `Used Potion! Restored ${heal} HP.`;
                   }
 
-                  document.getElementById('ff6-enemy-hp').textContent = `HP ${this.enemyHp}/${this.enemyMaxHp}`;
+                  document.getElementById('enemy-hp').textContent = `HP ${this.enemyHp}/${this.enemyMaxHp}`;
                   if (this.enemyHp <= 0) {
                     SnesAudio.playVictory();
                     this.rupees += 15;
                     document.getElementById('hud-rupees').textContent = `◆ ${String(this.rupees).padStart(3, '0')}`;
-                    document.getElementById('ff6-log').textContent = 'Victory! Gained 15 Rupees!';
+                    document.getElementById('log').textContent = 'Victory! Gained 15 Rupees!';
                     setTimeout(() => this.endBattle(true), 950);
                   }
                 }
@@ -751,17 +758,17 @@
                 endBattle(defeated) {
                   const wipe = document.getElementById('ff-wipe');
                   wipe.classList.add('is-active');
-                  document.getElementById('ff6-battle-hud').classList.remove('is-active');
+                  document.getElementById('battle-hud').classList.remove('is-active');
 
                   setTimeout(() => {
                     this.battleGroup.setVisible(false);
                     this.overworldGroup.setVisible(true);
-                    this.link.setVisible(true);
+                    this.hero.setVisible(true);
 
                     let clearedRepoName = null;
                     if (this.activeBattleEnemy) {
                       if (defeated) {
-                        if (this.activeBattleEnemy.kind === 'ganon' && this.activeBattleEnemy.repo) {
+                        if (this.activeBattleEnemy.isBoss && this.activeBattleEnemy.repo) {
                           clearedRepoName = this.activeBattleEnemy.repo.name;
                         }
                         if (this.activeBattleEnemy.tag) this.activeBattleEnemy.tag.destroy();
@@ -779,12 +786,11 @@
 
                       if (REPO_LIST.length > 0 && this.purifiedRepos.size >= REPO_LIST.length && !this.questBeaten) {
                         this.questBeaten = true;
-                        this.linkHp = this.linkMaxHp;
-                        this.linkMp = this.linkMaxMp;
-                        document.getElementById('hud-mp').textContent = `MP ${this.linkMp}/${this.linkMaxMp}`;
+                        this.heroHp = this.heroMaxHp;
+                        this.heroMp = this.heroMaxMp;
+                        document.getElementById('hud-mp').textContent = `MP ${this.heroMp}/${this.heroMaxMp}`;
                         document.getElementById('hud-zone-label').textContent = `★ NG+${this.ngPlusLevel} COMPLETE — TRIFORCE RESTORED! ★`;
                         this.showBanner('QUEST COMPLETE! ALL REPOSITORIES PURIFIED!');
-                        const ngBtn = document.getElementById('ng-plus-btn');
                         const ngBtn = document.getElementById('ng-plus-btn');
                         if (ngBtn) ngBtn.classList.add('is-visible');
                         setMinimizedGlobal(false);
@@ -818,11 +824,11 @@
 
                     const wasReady = this.atb >= 100;
                     this.atb = Math.min(100, this.atb + 38 * dt);
-                    document.getElementById('ff6-atb-fill').style.width = `${this.atb}%`;
+                    document.getElementById('atb-fill').style.width = `${this.atb}%`;
 
                     if (!wasReady && this.atb >= 100) {
                       SnesAudio.playAtbReady();
-                      document.getElementById('ff6-log').textContent = 'ATB Ready! Choose a command (or auto-striking)...';
+                      document.getElementById('log').textContent = 'ATB Ready! Choose a command (or auto-striking)...';
                       if (this.manualTimer <= 0) {
                         setTimeout(() => {
                           if (this.inBattle && this.atb >= 100) this.executeBattleCommand('fight');
@@ -832,13 +838,26 @@
 
                     this.enemyAtb += (26 + this.ngPlusLevel * 4) * dt;
                     if (this.enemyAtb >= 100) {
+                    const ek = this.activeBattleEnemy ? this.activeBattleEnemy.kind : '';
+                    if (['malboro', 'rope', 'buzzblob', 'viper', 'zora'].includes(ek)) {
+                      this.heroStatus = 'poison'; this.battleHero.setTint(0xc084fc);
+                      document.getElementById('log').textContent = `${ek.toUpperCase()} inflicted POISON!`;
+                    } else if (['bomb', 'fire', 'kefka', 'trinexx'].includes(ek) || (this.activeBattleEnemy && this.activeBattleEnemy.tier === '_fire')) {
+                      this.heroStatus = 'burn'; this.battleHero.setTint(0xf97316);
+                      document.getElementById('log').textContent = `${ek.toUpperCase()} inflicted BURN!`;
+                    }
+                    if (this.heroStatus) {
+                      this.heroHp = Math.max(5, this.heroHp - 6);
+                      document.getElementById('hp').textContent = `HP ${this.heroHp}/${this.heroMaxHp}`;
+                    }
+
                       this.enemyAtb = 0;
                       SnesAudio.playHit();
                       const edmg = 12 + Math.floor(Math.random() * 10);
-                      this.linkHp = Math.max(10, this.linkHp - edmg);
-                      document.getElementById('ff6-hp').textContent = `HP ${this.linkHp}/${this.linkMaxHp}`;
+                      this.heroHp = Math.max(10, this.heroHp - edmg);
+                      document.getElementById('hp').textContent = `HP ${this.heroHp}/${this.heroMaxHp}`;
                       this.tweens.add({ targets: this.battleEnemySprite, x: this.battleEnemySprite.x + 28, duration: 90, yoyo: true });
-                      this.spawnDamageNumber(this.battleLink.x, this.battleLink.y - 24, edmg, '#fb7185');
+                      this.spawnDamageNumber(this.battleHero.x, this.battleHero.y - 24, edmg, '#fb7185');
                     }
                     return;
                   }
@@ -852,7 +871,8 @@
                   this.landmarks.forEach((lm) => {
                     lm.gfx.x -= scrollSpd;
                     lm.label.x = lm.gfx.x;
-                    if (!lm.announced && lm.gfx.x <= this.link.x) {
+                    if (!lm.announced && lm.gfx.x <= this.hero.x) {
+                    if (lm.repo && window.CodeVISprites) window.CodeVISprites.setZoneWeather(this, lm.repo.zone);
                       lm.announced = true;
                       const stageTag = (lm.repo && lm.repo.stage) ? `STAGE ${lm.repo.stage}: ` : '';
                       document.getElementById('hud-zone-label').textContent = `— ${stageTag}${lm.name.toUpperCase()} —`;
@@ -882,14 +902,14 @@
                   for (let i = this.pickups.length - 1; i >= 0; i--) {
                     const p = this.pickups[i];
                     p.x -= scrollSpd;
-                    if (Math.abs(p.x - this.link.x) < 26 && Math.abs(p.y - this.link.y) < 26) {
+                    if (Math.abs(p.x - this.hero.x) < 26 && Math.abs(p.y - this.hero.y) < 26) {
                       SnesAudio.playRupee();
                       if (p.kind === 'rupee_green' || p.kind === 'rupee_blue') {
                         this.rupees += p.kind === 'rupee_blue' ? 5 : 1;
                         document.getElementById('hud-rupees').textContent = `◆ ${String(this.rupees).padStart(3, '0')}`;
                       } else if (p.kind === 'magic_jar') {
-                        this.linkMp = Math.min(this.linkMaxMp, this.linkMp + 10);
-                        document.getElementById('hud-mp').textContent = `MP ${this.linkMp}/${this.linkMaxMp}`;
+                        this.heroMp = Math.min(this.heroMaxMp, this.heroMp + 10);
+                        document.getElementById('hud-mp').textContent = `MP ${this.heroMp}/${this.heroMaxMp}`;
                       } else {
                         this.hearts = Math.min(6, this.hearts + 1);
                         document.getElementById('hud-hearts').textContent = '♥'.repeat(this.hearts) + '♡'.repeat(6 - this.hearts);
@@ -910,23 +930,23 @@
                     this.manualTimer -= delta;
                     if (this.manualTimer <= 0) document.getElementById('hud-mode').textContent = 'EXPLORE';
                     const spd = 155 * dt;
-                    if (this.cursors.left.isDown) { this.link.x = Math.max(40, this.link.x - spd); this.link.setFlipX(true); }
-                    if (this.cursors.right.isDown) { this.link.x = Math.min(W - 40, this.link.x + spd); this.link.setFlipX(false); }
-                    if (this.cursors.up.isDown) { this.link.y = Math.max(H * 0.36, this.link.y - spd); }
-                    if (this.cursors.down.isDown) { this.link.y = Math.min(H * 0.84, this.link.y + spd); }
+                    if (this.cursors.left.isDown) { this.hero.x = Math.max(40, this.hero.x - spd); this.hero.setFlipX(true); }
+                    if (this.cursors.right.isDown) { this.hero.x = Math.min(W - 40, this.hero.x + spd); this.hero.setFlipX(false); }
+                    if (this.cursors.up.isDown) { this.hero.y = Math.max(H * 0.36, this.hero.y - spd); }
+                    if (this.cursors.down.isDown) { this.hero.y = Math.min(H * 0.84, this.hero.y + spd); }
                     if (Phaser.Input.Keyboard.JustDown(this.swordKey)) this.swingMasterSword();
                   } else {
-                    this.link.setFlipX(false);
-                    this.link.x += ((W * 0.28 + Math.sin(time * 0.0014) * 38) - this.link.x) * 1.5 * dt;
-                    this.link.y += ((H * 0.62 + Math.cos(time * 0.0018) * 24) - this.link.y) * 1.5 * dt;
+                    this.hero.setFlipX(false);
+                    this.hero.x += ((W * 0.28 + Math.sin(time * 0.0014) * 38) - this.hero.x) * 1.5 * dt;
+                    this.hero.y += ((H * 0.62 + Math.cos(time * 0.0018) * 24) - this.hero.y) * 1.5 * dt;
                   }
 
                   if (this.swordTimer > 0) {
                     this.swordTimer -= delta;
-                    const dir = this.link.flipX ? -1 : 1;
-                    this.sword.setFlipX(this.link.flipX);
-                    this.sword.x = this.link.x + dir * 24;
-                    this.sword.y = this.link.y + 2;
+                    const dir = this.hero.flipX ? -1 : 1;
+                    this.sword.setFlipX(this.hero.flipX);
+                    this.sword.x = this.hero.x + dir * 24;
+                    this.sword.y = this.hero.y + 2;
                     if (this.swordTimer <= 0) this.sword.setVisible(false);
                   }
 
@@ -938,8 +958,8 @@
                     if (e.y < H * 0.38 || e.y > H * 0.82) e.vy *= -1;
                     if (e.tag) { e.tag.x = e.x; e.tag.y = e.y - 22; }
 
-                    if (Math.abs(e.x - this.link.x) < 28 && Math.abs(e.y - this.link.y) < 28) {
-                      this.startFF6Battle(e);
+                    if (Math.abs(e.x - this.hero.x) < 28 && Math.abs(e.y - this.hero.y) < 28) {
+                      this.startBattle(e);
                       break;
                     }
 
@@ -963,7 +983,7 @@
                   new Phaser.Game({
                     type: Phaser.AUTO, parent: 'phaser-game', transparent: true, pixelArt: true,
                     scale: { mode: Phaser.Scale.RESIZE, width: window.innerWidth, height: window.innerHeight },
-                    scene: [HyruleFF6Scene]
+                    scene: [CodeScene]
                   });
                 });
 

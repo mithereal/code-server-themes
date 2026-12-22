@@ -15,8 +15,9 @@ tar -czf "$OUT_ARCHIVE" \
   -C "$HOME/.config/code-server" \
   --exclude="custom-login/active-login.html" \
   --exclude="custom-login/.current-theme-index" \
-  --exclude="custom-login/themes/repos.json" \
-  --exclude="custom-login/themes/quote.json" \
+  --exclude="custom-login/.current-theme-name" \
+  --exclude="custom-login/repos.json" \
+  --exclude="custom-login/quote.json" \
   custom-login/README.md \
   custom-login/install.sh \
   custom-login/uninstall.sh \
@@ -24,6 +25,9 @@ tar -czf "$OUT_ARCHIVE" \
   custom-login/scan-repos.sh \
   custom-login/update-quote.sh \
   custom-login/package.sh \
-  custom-login/themes
+  custom-login/assets \
+  custom-login/themes \
+  systemd/user \
+  systemd/custom.logon.conf
 
 echo "[+] Created distributable archive: $OUT_ARCHIVE"

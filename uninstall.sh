@@ -56,7 +56,7 @@ else
   echo "No system override found at $OVERRIDE_FILE"
 fi
 
-# 3. Clean generated state and JSON files (keeps themes/ and scripts intact)
+# 3. Clean generated state and JSON files (keeps themes/, assets/, and scripts intact)
 run_as_target rm -f \
   "$BASE_DIR/repos.json" \
   "$BASE_DIR/quote.json" \

@@ -11,14 +11,17 @@
       "aheadCount": 0,
       "enemies": [
         {
-          "kind": "zombie",
+          "kind": "boblin",
+          "sqKind": "zombie",
           "label": "main"
         }
       ],
       "boss": {
-        "kind": "dragon",
-        "label": "GUARDIAN OF DOTFILES",
-        "hp": 4
+        "kind": "helmasaur",
+        "sqKind": "dragon",
+        "label": "HELMASAUR (DOTFILES)",
+        "sqLabel": "DRAGON (DOTFILES)",
+        "hp": 75
       },
       "stage": 1
     },
@@ -26,24 +29,28 @@
       "name": "legacy-api",
       "zone": "outworld",
       "zoneRank": 2,
-      "branch": "develop",
+      "branch": "main",
       "dirty": false,
       "dirtyCount": 0,
       "aheadCount": 0,
       "enemies": [
         {
-          "kind": "fishman",
+          "kind": "peahat",
+          "sqKind": "fishman",
           "label": "legacy-api:stale"
         },
         {
-          "kind": "wolf",
-          "label": "develop"
+          "kind": "wolfos",
+          "sqKind": "wolf",
+          "label": "main"
         }
       ],
       "boss": {
-        "kind": "dragon",
-        "label": "GUARDIAN OF LEGACY-API",
-        "hp": 4
+        "kind": "trinexx",
+        "sqKind": "frankenstein",
+        "label": "TRINEXX (LEGACY-API)",
+        "sqLabel": "FRANKENSTEIN (LEGACY-API)",
+        "hp": 75
       },
       "stage": 2
     },
@@ -51,32 +58,38 @@
       "name": "code-quest",
       "zone": "castle",
       "zoneRank": 3,
-      "branch": "feat/boss-rush",
+      "branch": "feat/sprites",
       "dirty": true,
       "dirtyCount": 3,
       "aheadCount": 2,
       "enemies": [
         {
-          "kind": "medusa",
-          "label": "game.ts"
+          "kind": "mizzrobe",
+          "sqKind": "warlock",
+          "label": "app.ts"
         },
         {
-          "kind": "ghost",
-          "label": "repos.json"
+          "kind": "poe",
+          "sqKind": "ghost",
+          "label": "package.json"
         },
         {
-          "kind": "skeleton",
-          "label": "README.md"
+          "kind": "tonberry",
+          "sqKind": "cerberus",
+          "label": "CONFLICT:login.html"
         },
         {
-          "kind": "bat",
+          "kind": "bomb",
+          "sqKind": "bat",
           "label": "2 unpushed"
         }
       ],
       "boss": {
-        "kind": "death",
-        "label": "GUARDIAN OF CODE-QUEST",
-        "hp": 8
+        "kind": "kefka",
+        "sqKind": "dracula",
+        "label": "KEFKA (CODE-QUEST)",
+        "sqLabel": "DRACULA (CODE-QUEST)",
+        "hp": 165
       },
       "stage": 3
     }

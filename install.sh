@@ -31,8 +31,8 @@ echo "=== Code-Quest: Installing for '$TARGET_USER' (UID $TARGET_UID) ==="
 run_as_target mkdir -p "$THEMES_DIR" "$ASSETS_DIR" "$USER_SYSTEMD_DIR"
 run_as_target chmod +x "$BASE_DIR"/*.sh 2>/dev/null || true
 
-# 2. Download phaser.min.js locally into assets/
-if test ! -f "$ASSETS_DIR/phaser.min.js"; then
+# 2. Download phaser.min.js locally into assets/ if missing or empty
+if test ! -s "$ASSETS_DIR/phaser.min.js"; then
   echo "Downloading phaser.min.js into $ASSETS_DIR..."
   TMP_PHASER=$(mktemp)
   trap 'rm -f "$TMP_PHASER"' EXIT
@@ -43,8 +43,9 @@ else
 fi
 
 # 3. Pre-create bind-mounted target files as target user
-run_as_target touch "$BASE_DIR/repos.json" "$BASE_DIR/quote.json" "$ACTIVE_FILE"
-run_as_target chmod 644 "$BASE_DIR/repos.json" "$BASE_DIR/quote.json" "$ACTIVE_FILE"
+run_as_target touch "$BASE_DIR/repos.json" "$BASE_DIR/quote.json" "$ACTIVE_FILE" \
+                    "$ASSETS_DIR/code-quest-sprites.js" "$ASSETS_DIR/code-vi-sprites.js"
+run_as_target chmod 644 "$BASE_DIR/repos.json" "$BASE_DIR/quote.json" "$ACTIVE_FILE" "$ASSETS_DIR"/*.js
 
 if test ! -s "$BASE_DIR/repos.json"; then
   echo '{"totalStages":0,"repos":[]}' | run_as_target tee "$BASE_DIR/repos.json" >/dev/null
@@ -173,6 +174,8 @@ ProtectSystem=strict
 ReadWritePaths=${USER_HOME} /srv/shared-projects /run/user/${TARGET_UID} /tmp /var/tmp
 BindReadOnlyPaths=${ACTIVE_FILE}:/usr/lib/code-server/src/browser/pages/login.html \\
   ${ASSETS_DIR}/phaser.min.js:/usr/lib/code-server/src/browser/pages/static/phaser.min.js \\
+  ${ASSETS_DIR}/code-quest-sprites.js:/usr/lib/code-server/src/browser/pages/static/code-quest-sprites.js \\
+  ${ASSETS_DIR}/code-vi-sprites.js:/usr/lib/code-server/src/browser/pages/static/code-vi-sprites.js \\
   ${BASE_DIR}/repos.json:/usr/lib/code-server/src/browser/pages/static/repos.json \\
   ${BASE_DIR}/quote.json:/usr/lib/code-server/src/browser/pages/static/quote.json
 NoNewPrivileges=no

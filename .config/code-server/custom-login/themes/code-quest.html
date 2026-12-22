@@ -6,7 +6,8 @@
     <title>Code-Quest — {{I18N_LOGIN_TITLE}}</title>
     <link rel="icon" href="{{CS_STATIC_BASE}}/src/browser/media/favicon.ico" type="image/x-icon" />
       <script src="{{CS_STATIC_BASE}}/src/browser/pages/static/phaser.min.js"></script>
-    <style>
+      <script src="{{CS_STATIC_BASE}}/src/browser/pages/static/code-quest-sprites.js"></script>
+      <style>
       * { box-sizing: border-box; }
       html, body {
         margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
@@ -163,7 +164,6 @@
             <h1 class="nes-title">CODE-QUEST</h1>
             <div class="nes-sub" id="hud-zone-label">— SIMON'S REPO QUEST —</div>
             <div class="hud-progress" id="hud-progress">REPOS PURIFIED: 0 / 0</div>
-            <div class="hud-progress" id="hud-progress">REPOS PURIFIED: 0 / 0</div>
             <button type="button" class="ng-plus-btn" id="ng-plus-btn">↻ ENTER NEW GAME+ (HARDER)</button>
             <p class="nes-quote">“<span id="cicero-quote-text">{{I18N_LOGIN_BELOW}}</span>”</p>
 
@@ -240,7 +240,7 @@
                           g.generateTexture(key, rows[0].length * pxSize, rows.length * pxSize);
                         };
 
-                        const simonPal = {
+                        const heroPal = {
                           H: 0x9e5b28, h: 0xd98a3c, R: 0xc92424, r: 0x7d1414,
                           S: 0xf7cca4, s: 0xc9946b, F: 0xd9cfb8, f: 0x9c8e78,
                           L: 0x7a4922, l: 0x4a2a10, G: 0xf2cf66, K: 0x17131c
@@ -251,21 +251,21 @@
                           'rrrLlLGGGGLLlL....', 'rrrLlLffffLLlL....', 'rr.SS.LLLL.SS.....', 'rr.ss.GGGG.ss.....',
                           'r.....LllL........', '.....Lll.Lll......', '....Lll...Lll.....', '....LL.....LL.....',
                           '...lll.....lll....', '...KKK.....KKK....'
-                        ], simonPal, 2);
+                        ], heroPal, 2);
                         drawGrid('hunter_1', [
                           '.....HHHHHH.......', '....HhhhhhhH......', '...RRRRRRRRRR.....', '..HhhSSSSSShH.....',
                           '..HhhSKSSKShH.....', '.Hhh.SSSSSsH......', '.Hh..FffffF.......', 'rrrLLFffffFLL.....',
                           'rrrLlLGGGGLLlL....', 'rr.LlLffffLLlL....', 'rr..S.LLLL.S......', 'r.....GGGG........',
                           '......LllL........', '......LllLll......', '......LllLll......', '......LL.LL.......',
                           '.....lll.lll......', '.....KKK.KKK......'
-                        ], simonPal, 2);
+                        ], heroPal, 2);
                         drawGrid('hunter_atk', [
                           '......HHHHHH......', '.....HhhhhhhH.....', '....RRRRRRRRRR....', '...HhhSSSSSShH....',
                           '...HhhSKSSKShH....', '..Hhh.SSSSSsH.....', '.Hhh..FffffF......', 'rrrLLFffffFLLSS...',
                           'rrrLlLGGGGLLlLss..', 'rr.LlLffffLL......', 'rr.ss.LLLL........', 'r.....GGGG........',
                           '.....Lll.Lll......', '....Lll...Lll.....', '....LL.....LL.....', '...lll.....lll....',
                           '...KKK.....KKK....', '..................'
-                        ], simonPal, 2);
+                        ], heroPal, 2);
 
                         drawGrid('whip_0', ['....................', 'LLLLLLLLLLLLLLLLLLLL', 'llllllllllllllllllll', '....................'], { L: 0x9e6234, l: 0x5c3618 }, 2);
                         drawGrid('whip_1', ['........................KK..', 'GGGG.GGGG.GGGG.GGGG.GGGGKWWK', 'ggggggggggggggggggggggggKWWK', '........................KK..'], { G: 0xf2cf66, g: 0x9e7a22, K: 0x64748b, W: 0xffffff }, 2);
@@ -492,6 +492,15 @@
                         constructor() { super('CodeQuest'); }
                         create() {
                           buildPixelTextures(this);
+                          if (window.CodeQuestSprites) {
+                          window.CodeQuestSprites.generateAll(this);
+                          window.CodeQuestSprites.generateWeapons(this);
+                          window.CodeQuestSprites.generateItems(this);
+                          this.swayingTrees = window.CodeQuestSprites.spawnSwayingTrees(this);
+                          window.CodeQuestSprites.setNightWeather(this, false);
+                        }
+                            this.statusEffect = null; // tracks 'poison', 'curse', 'petrify', 'bleed'
+                            this.garlicTurns = 0;
                           const W = this.scale.width, H = this.scale.height;
                           const groundY = Math.floor(H * 0.84);
                           this.groundY = groundY;
@@ -635,6 +644,11 @@
                           };
 
                           this.setNightMode = (night) => {
+
+                          if (window.CodeQuestSprites) {
+                              window.CodeQuestSprites.setNightWeather(this, night);
+                              if (this.swayingTrees) this.swayingTrees.forEach((t) => t.setVisible(this.stageName === 'outworld'));
+                            }
                             this.isNight = night;
                             document.getElementById('cycle-toggle').textContent = night ? '☀' : '☾';
                             this.skyRect.setFillStyle(night ? 0x090b1a : (this.stageName === 'outworld' ? 0x262136 : 0x3b1d14));
@@ -685,16 +699,33 @@
                                 else if (this.stageName === 'outworld') kind = 'fishman';
                               }
 
-                              let tex = 'zombie_0', anim = 'zombie_walk', ey = groundY - 14, vy = 0;
-                              if (kind === 'bat') { tex = 'bat_0'; anim = 'bat_flap'; ey = groundY - 64 - Math.random() * 50; }
-                              else if (kind === 'ghost') { tex = 'ghost_0'; anim = 'ghost_float'; ey = groundY - 40 - Math.random() * 45; }
-                              else if (kind === 'wolf') { tex = 'wolf_0'; anim = 'wolf_run'; ey = groundY - 8; }
-                              else if (kind === 'medusa') { tex = 'medusa_0'; anim = 'medusa_fly'; ey = groundY - 76 - Math.random() * 50; }
-                              else if (kind === 'skeleton') { tex = 'skel_0'; anim = 'skel_walk'; ey = groundY - 12; }
-                              else if (kind === 'fishman') { tex = 'fishman_0'; anim = 'fish_leap'; ey = groundY + 12; vy = -460; }
+                   const tierSuffix = this.ngPlusLevel > 0 ? '_elder' : (this.isNight ? '_night' : (this.stageName === 'castle' ? '_blood' : ''));
+const sqKey = `sq_${kind}${tierSuffix}`;
+let tex = 'zombie_0', anim = 'zombie_walk', ey = groundY - 14, vy = 0, useCustomSq = false;
 
-                              const enemy = this.add.sprite(W + 25, ey, tex).setScale(1.4).setDepth(18);
-                              enemy.play(anim);
+if (['bat', 'medusa', 'raven', 'harpy', 'gargoyle', 'imp', 'skull', 'wyvern', 'owl'].includes(kind)) {
+  ey = groundY - 64 - Math.random() * 50;
+} else if (['ghost', 'banshee', 'wraith', 'phantom', 'reaperling', 'necromancer', 'warlock', 'witch', 'poltergeist', 'shade', 'cultist'].includes(kind)) {
+  ey = groundY - 40 - Math.random() * 45;
+} else if (kind === 'fishman') {
+  ey = groundY + 12; vy = -460;
+}
+
+                            if (this.textures.exists(sqKey) && !['zombie', 'skeleton', 'bat', 'ghost', 'wolf', 'medusa', 'fishman'].includes(kind)) {
+                              tex = sqKey; useCustomSq = true;
+                            } else {
+                              if (kind === 'bat') { tex = 'bat_0'; anim = 'bat_flap'; }
+                              else if (kind === 'ghost') { tex = 'ghost_0'; anim = 'ghost_float'; }
+                              else if (kind === 'wolf') { tex = 'wolf_0'; anim = 'wolf_run'; ey = groundY - 8; }
+                              else if (kind === 'medusa') { tex = 'medusa_0'; anim = 'medusa_fly'; }
+                              else if (kind === 'skeleton') { tex = 'skel_0'; anim = 'skel_walk'; ey = groundY - 12; }
+                              else if (kind === 'fishman') { tex = 'fishman_0'; anim = 'fish_leap'; }
+                            }
+
+                            const enemy = this.add.sprite(W + 25, ey, tex).setScale(useCustomSq ? 1.15 : 1.4).setDepth(18);
+                            if (!useCustomSq) enemy.play(anim);
+                            else this.tweens.add({ targets: enemy, scaleY: 1.05, duration: 260, yoyo: true, repeat: -1 });
+
                               enemy.kind = kind; enemy.baseY = ey; enemy.vy = vy; enemy.phase = Math.random() * 6; enemy.shootTimer = 1700;
                               if (label) {
                                 enemy.tagText = this.add.text(enemy.x, enemy.y - 24, label, {
@@ -861,7 +892,7 @@
                           this.whipTimer = 190;
                           this.hero.stop();
                           this.hero.setTexture('hunter_atk');
-                          this.whip.setTexture('whip_' + this.whipLevel);
+                          this.whip.setTexture('whip_' + Math.min(2, Math.floor(this.whipLevel / 2)))
                           this.whip.setVisible(true);
                           ChiptuneAudio.playWhip();
                         }
@@ -894,13 +925,13 @@
                           }
                         }
 
-                        upgradeWhip() {
-                          this.whipLevel = Math.min(2, this.whipLevel + 1);
-                          const names = ['LEATHER', 'CHAIN', 'FLAME'];
-                          document.getElementById('hud-whip').textContent = names[this.whipLevel];
-                          ChiptuneAudio.playUpgrade();
-                          this.showBanner(this.whipLevel === 1 ? 'MORNING STAR CHAIN ACQUIRED!' : 'FLAME WHIP UNLEASHED!');
-                        }
+                    upgradeWhip() {
+                      this.whipLevel = Math.min(4, this.whipLevel + 1);
+                      const names = ['LEATHER', 'THORN', 'CHAIN', 'MORNING STAR', 'FLAME'];
+                      document.getElementById('hud-whip').textContent = names[this.whipLevel];
+                      ChiptuneAudio.playUpgrade();
+                      this.showBanner(`${names[this.whipLevel]} WHIP ACQUIRED!`);
+                    }
 
                         equipShield(active) {
                           this.hasShield = active;
@@ -908,15 +939,27 @@
                           document.getElementById('hud-shield').textContent = active ? '[SHIELD]' : '';
                         }
 
-                        damageHero() {
+                        damageHero(attackerKind = '') {
                           if (this.hasShield) {
-                            this.equipShield(false);
-                            ChiptuneAudio.playBlock();
-                            this.showBanner('SACRED SHIELD BLOCKED THE ATTACK!');
-                            return;
+                            this.equipShield(false); ChiptuneAudio.playBlock();
+                            this.showBanner('SACRED SHIELD BLOCKED THE ATTACK!'); return;
+                          }
+                          if (this.garlicTurns > 0) {
+                            this.garlicTurns--; ChiptuneAudio.playBlock();
+                            this.showBanner('GARLIC REPELLED THE CURSE!'); return;
                           }
                           ChiptuneAudio.playHit();
                           this.updateHearts(-1);
+
+                          if (['swampthing', 'mireman', 'spider', 'widow', 'slime', 'toad', 'medusa'].includes(attackerKind)) {
+                            this.hero.setTint(0x4ade80);
+                            this.showBanner('POISONED BY SWAMP MIASMA!');
+                            this.time.delayedCall(3500, () => { this.hero.clearTint(); this.updateHearts(-1); });
+                          } else if (['vampire', 'dhampir', 'necromancer', 'witch', 'ghost', 'wraith'].includes(attackerKind)) {
+                            this.hero.setTint(0xc084fc);
+                            this.showBanner('CURSED! MOVEMENT SLOWED!');
+                            this.time.delayedCall(3500, () => this.hero.clearTint());
+                          }
                         }
 
                         updateHearts(delta) {
@@ -1203,7 +1246,7 @@
 
                             if (Math.abs(e.x - this.hero.x) < 20 && Math.abs(e.y - this.hero.y) < 24) {
                               this.spawnDeathFlame(this.hero.x, this.hero.y);
-                              this.damageHero();
+                              this.damageHero(e.kind);
                               if (e.tagText) e.tagText.destroy();
                               e.destroy(); this.enemies.splice(i, 1);
                               continue;
@@ -1252,7 +1295,7 @@
                         }
                       }
 
-                      fetch('{{CS_STATIC_BASE}}/src/browser/media/repos.json', { cache: 'no-store' })
+                      fetch('{{CS_STATIC_BASE}}/src/browser/pages/static/repos.json', { cache: 'no-store' })
                         .then((res) => (res.ok ? res.json() : null))
                         .then((data) => {
                           if (data && Array.isArray(data.repos)) REPO_LIST = data.repos;
